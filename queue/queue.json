@@ -1,4 +1,20 @@
 {
   "version": 1,
-  "items": []
+  "items": [
+    {
+      "id": "20261216-842c0",
+      "scene": "grow_ball",
+      "seed": 99656,
+      "palette": "neon",
+      "scale": "pentatonic_major",
+      "root": "D",
+      "hook": "",
+      "title": "",
+      "params": {},
+      "scene_mode": "all",
+      "status": "queued",
+      "notes": "",
+      "publish_at": "2026-12-16T19:11:00Z"
+    }
+  ]
 }
