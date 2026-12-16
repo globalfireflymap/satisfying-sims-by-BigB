@@ -1,0 +1,56 @@
+name: Preview render
+
+# Render ONE draft (low-res, 30 fps) of any scene so you can check a new idea
+# before it goes in the queue. Nothing is uploaded and no state is changed.
+on:
+  workflow_dispatch:
+    inputs:
+      scene:
+        description: "grow_ball | ring_escape | battle_royale"
+        default: "grow_ball"
+      seed:
+        default: "7"
+      palette:
+        description: "neon | sunset | mint | candy | ocean | mono"
+        default: "neon"
+      hook:
+        default: "Will it fit?"
+      full_length:
+        description: "Render the full 12-15 min video (slow). Unticked = one round only"
+        type: boolean
+        default: false
+  pull_request:
+    paths: ["sims/**", "requirements.txt"]
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libcairo2 fonts-dejavu-core ffmpeg
+          pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Render preview
+        env:   # passed via env (not inline) so input text can never be interpreted as shell
+          SCENE: ${{ github.event.inputs.scene || 'grow_ball' }}
+          SEED: ${{ github.event.inputs.seed || '7' }}
+          PALETTE: ${{ github.event.inputs.palette || 'neon' }}
+          HOOK: ${{ github.event.inputs.hook || 'Will it fit?' }}
+          FULL: ${{ github.event.inputs.full_length }}
+        run: |
+          SINGLE="--single"; if [ "$FULL" = "true" ]; then SINGLE=""; fi
+          python -m sims render --preview $SINGLE --scene "$SCENE" --seed "$SEED" \
+            --palette "$PALETTE" --hook "$HOOK" --out out/preview.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: out/preview.mp4
+          retention-days: 3

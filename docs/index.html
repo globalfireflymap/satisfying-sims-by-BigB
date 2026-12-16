@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sims Studio - queue & schedule manager</title>
+<style>
+  :root{--bg:#0e1020;--panel:#171a30;--panel2:#1f2340;--line:#2c3157;--text:#e8eaf6;--mute:#8e94b8;--acc:#52e0ff;--acc2:#ff5fb0;--ok:#5be39b;--warn:#ffcf5c;--bad:#ff6b6b;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  header h1{font-size:16px;margin:0 12px 0 0;letter-spacing:.3px}
+  header h1 span{color:var(--acc)}
+  input,select,button,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+  input[type=checkbox]{width:auto}
+  button{cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.primary{background:var(--acc);color:#04121a;border-color:var(--acc);font-weight:600}
+  button.danger{color:var(--bad)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  nav{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid var(--line)}
+  nav button{border-radius:8px 8px 0 0;border-bottom:none;background:transparent;color:var(--mute)}
+  nav button.on{background:var(--panel);color:var(--text);border-color:var(--line)}
+  main{padding:16px;max-width:1100px;margin:0 auto}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  .grow{flex:1}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .card.off{opacity:.6}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+  .grid label{display:flex;flex-direction:column;gap:3px;color:var(--mute);font-size:12px}
+  .grid input,.grid select{width:100%}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--mute)}
+  .chip.queued{color:var(--acc);border-color:var(--acc)}
+  .chip.scheduled,.chip.success{color:var(--ok);border-color:var(--ok)}
+  .chip.rendered,.chip.in_progress,.chip.queued_run{color:var(--warn);border-color:var(--warn)}
+  .chip.failed,.chip.failure{color:var(--bad);border-color:var(--bad)}
+  .when{color:var(--warn);font-size:12px}
+  .mute{color:var(--mute)}
+  .msg{padding:10px 12px;border-radius:8px;margin-bottom:12px;background:var(--panel2);border:1px solid var(--line)}
+  .msg.err{border-color:var(--bad);color:var(--bad)} .msg.ok{border-color:var(--ok);color:var(--ok)}
+  table{width:100%;border-collapse:collapse} td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top} th{color:var(--mute);font-weight:500}
+  a{color:var(--acc)}
+  .small{font-size:12px}
+  h2{font-size:15px;margin:18px 0 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sims <span>Studio</span></h1>
+  <input id="repo" placeholder="owner/repo" size="22">
+  <input id="branch" placeholder="main" size="8" value="main">
+  <input id="token" type="password" placeholder="fine-grained token" size="22">
+  <button id="connect" class="primary">Connect</button>
+  <button id="forget" title="Remove the token from this browser">Forget token</button>
+</header>
+<nav id="tabs"></nav>
+<main id="app"><div class="msg">Enter your repo and a fine-grained GitHub token (Contents: read/write, Actions: read/write, only for this repo). The token stays in this browser only.</div></main>
+
+<script>
+"use strict";
+const SCENES = ["grow_ball", "ring_escape", "battle_royale"];
+const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono"];
+const ROOTS = ["C", "D", "E", "F", "G", "A", "Bb"];
+const SCALES = ["pentatonic_major", "pentatonic_minor", "major", "dorian", "lydian"];
+const ZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles"];
+const HOOKS = {
+  grow_ball: ["Will it fit in the circle?", "It gets bigger every bounce", "Watch the last 5 seconds", "How many bounces to fill it?", "Wait for the last note"],
+  ring_escape: ["Can the ball escape every ring?", "Find the gap", "One way out", "Will it make it out?", "Count the rings"],
+  battle_royale: ["Only one ball survives", "Pick your winner", "Who is the last ball standing?", "Every hit costs HP", "Bet on a number"]
+};
+
+const S = { repo: "", branch: "main", token: "", tab: "queue", queue: null, qSha: null, config: null, cSha: null,
+            history: null, dirty: false, msg: null, runs: null };
+
+/* ---------- tiny DOM helper (never uses innerHTML with data) ---------- */
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value") el.value = v;
+    else if (v === true) el.setAttribute(k, "");
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const opt = (list, cur) => list.map(v => { const o = h("option", { value: v }, v); if (v === cur) o.selected = true; return o; });
+
+/* ---------- GitHub API ---------- */
+async function gh(path, opts = {}) {
+  const r = await fetch("https://api.github.com/repos/" + S.repo + path, {
+    ...opts,
+    headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + S.token,
+               "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) }
+  });
+  if (!r.ok) { const e = new Error(r.status + " " + (await r.text()).slice(0, 220)); e.status = r.status; throw e; }
+  return r.status === 204 ? null : r.json();
+}
+const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0)));
+const b64e = s => { let bin = ""; new TextEncoder().encode(s).forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
+async function readJson(path) {
+  const j = await gh("/contents/" + path + "?ref=" + encodeURIComponent(S.branch));
+  return { sha: j.sha, data: JSON.parse(b64d(j.content)) };
+}
+async function writeJson(path, data, sha, message) {
+  return gh("/contents/" + path, { method: "PUT", body: JSON.stringify({ message, content: b64e(JSON.stringify(data, null, 2) + "\n"), sha, branch: S.branch }) });
+}
+
+/* ---------- slot maths (DST-safe, mirrors sims/schedule.py) ---------- */
+function tzOffsetMs(date, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(date).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - date.getTime();
+}
+function zonedToUtc(y, m, d, hh, mm, tz) {
+  const guess = Date.UTC(y, m - 1, d, hh, mm);
+  let t = guess - tzOffsetMs(new Date(guess), tz);
+  t = guess - tzOffsetMs(new Date(t), tz);
+  return new Date(t);
+}
+function nextSlots(cfg, takenIso, n) {
+  const tz = cfg.timezone, lead = (cfg.min_lead_minutes ?? 60) * 60000, now = Date.now();
+  const taken = new Set(takenIso.map(s => new Date(s).getTime()));
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const out = [];
+  for (let d = 0; d < 400 && out.length < n; d++) {
+    const day = new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day + d));
+    const py = (day.getUTCDay() + 6) % 7;
+    const slots = ((cfg.slots_by_weekday || {})[String(py)] || cfg.slots || ["17:00"]).slice().sort();
+    for (const s of slots) {
+      const [hh, mm] = s.split(":").map(Number);
+      const dt = zonedToUtc(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), hh, mm, tz);
+      if (dt.getTime() >= now + lead && !taken.has(dt.getTime()) && out.length < n) out.push(dt);
+    }
+  }
+  return out;
+}
+const fmtZ = (dt, tz) => dt.toLocaleString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+const fmtLocal = dt => dt.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+
+/* ---------- planner mirror (variety rules) ---------- */
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const hex = n => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+function planItems(n) {
+  const ctx = [...(S.history?.videos || []), ...S.queue.items];
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const all = ctx.concat(out), last = (k, key) => all.slice(-k).map(x => x[key]);
+    const l2 = last(2, "scene"), r6 = last(6, "scene");
+    let scenes = SCENES.filter(s => !(l2.length === 2 && l2[0] === l2[1] && l2[1] === s));
+    scenes.sort((a, b) => r6.filter(x => x === a).length - r6.filter(x => x === b).length || Math.random() - .5);
+    const scene = scenes[0];
+    const hooks = HOOKS[scene].filter(x => !last(6, "hook").includes(x));
+    out.push({ id: new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + hex(5), scene,
+      seed: 1 + Math.floor(Math.random() * 999998),
+      palette: rnd(PALETTES.filter(p => !last(2, "palette").includes(p))),
+      scale: rnd(SCALES.filter(p => !last(1, "scale").includes(p))),
+      root: rnd(ROOTS.filter(p => !last(2, "root").includes(p))),
+      hook: rnd(hooks.length ? hooks : HOOKS[scene]), title: "", params: {}, status: "queued", notes: "" });
+  }
+  return out;
+}
+
+/* ---------- actions ---------- */
+function say(text, kind = "ok") { S.msg = { text, kind }; render(); }
+async function connect() {
+  S.repo = $("#repo").value.trim(); S.branch = $("#branch").value.trim() || "main"; S.token = $("#token").value.trim();
+  if (!S.repo || !S.token) return say("Repo and token are required.", "err");
+  localStorage.setItem("sims_dash", JSON.stringify({ repo: S.repo, branch: S.branch, token: S.token }));
+  await load();
+}
+async function load() {
+  try {
+    const [q, c, hi] = await Promise.all([readJson("queue/queue.json"), readJson("config.json"), readJson("state/history.json")]);
+    S.queue = q.data; S.qSha = q.sha; S.config = c.data; S.cSha = c.sha; S.history = hi.data; S.dirty = false;
+    S.msg = { text: "Connected to " + S.repo, kind: "ok" };
+  } catch (e) { S.msg = { text: "Could not load: " + e.message, kind: "err" }; }
+  render();
+}
+async function saveQueue() {
+  try {
+    const r = await writeJson("queue/queue.json", S.queue, S.qSha, "dashboard: update queue");
+    S.qSha = r.content.sha; S.dirty = false; say("Queue saved (committed to GitHub).");
+  } catch (e) {
+    if (e.status === 409 || e.status === 422) { say("The daily job changed the queue on GitHub while you were editing. Reloading - please redo your last change.", "err"); await load(); }
+    else say("Save failed: " + e.message, "err");
+  }
+}
+async function saveConfig() {
+  try {
+    const r = await writeJson("config.json", S.config, S.cSha, "dashboard: update settings");
+    S.cSha = r.content.sha; say("Settings saved.");
+  } catch (e) { say("Save failed: " + e.message, "err"); }
+}
+async function dispatch(workflow, inputs) {
+  try {
+    await gh("/actions/workflows/" + workflow + "/dispatches", { method: "POST", body: JSON.stringify({ ref: S.branch, inputs }) });
+    say("Started " + workflow + ". Give it ~10 seconds, then press Refresh runs.");
+  } catch (e) { say("Could not start workflow: " + e.message, "err"); }
+}
+async function loadRuns() {
+  try { S.runs = (await gh("/actions/runs?per_page=12")).workflow_runs; } catch (e) { S.msg = { text: e.message, kind: "err" }; }
+  render();
+}
+function mark() { S.dirty = true; const b = $("#saveq"); if (b) { b.disabled = false; b.textContent = "Save queue to GitHub *"; } }
+
+/* ---------- views ---------- */
+function viewQueue() {
+  const taken = (S.history.videos || []).map(v => v.publish_at).filter(Boolean);
+  const slots = nextSlots(S.config, taken, S.queue.items.length + 2);
+  let qi = 0;
+  const bar = h("div", { class: "bar" },
+    h("button", { class: "primary", id: "saveq", disabled: !S.dirty, onclick: saveQueue }, S.dirty ? "Save queue to GitHub *" : "Saved"),
+    h("button", { onclick: () => { S.queue.items.push(...planItems(7)); S.dirty = true; render(); } }, "+ Auto-plan 7 varied videos"),
+    h("button", { onclick: () => { S.queue.items.push({ id: new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + hex(5), scene: "grow_ball", seed: 1 + Math.floor(Math.random() * 99999), palette: "neon", scale: "pentatonic_major", root: "D", hook: "", title: "", params: {}, status: "queued", notes: "" }); S.dirty = true; render(); } }, "+ Add one"),
+    h("span", { class: "grow" }),
+    h("span", { class: "mute small" }, "Order = publish order. Hooks are the text shown on screen - write your own for each video."));
+  const cards = S.queue.items.map((it, idx) => {
+    const editable = it.status === "queued" || it.status === "failed";
+    const set = (k, parse) => e => { it[k] = parse ? parse(e.target.value) : e.target.value; mark(); };
+    const f = (label, el) => h("label", {}, label, el);
+    const when = it.status === "queued" && slots[qi] ? slots[qi++] : null;
+    return h("div", { class: "card" + (editable ? "" : " off") },
+      h("div", { class: "row" },
+        h("span", { class: "mute small" }, "#" + (idx + 1)), h("b", {}, it.id), h("span", { class: "chip " + it.status }, it.status),
+        when ? h("span", { class: "when" }, "publishes " + fmtZ(when, S.config.timezone) + "  |  your time: " + fmtLocal(when)) : null,
+        h("span", { class: "grow" }),
+        h("button", { disabled: idx === 0, onclick: () => { [S.queue.items[idx - 1], S.queue.items[idx]] = [S.queue.items[idx], S.queue.items[idx - 1]]; S.dirty = true; render(); } }, "Up"),
+        h("button", { disabled: idx === S.queue.items.length - 1, onclick: () => { [S.queue.items[idx + 1], S.queue.items[idx]] = [S.queue.items[idx], S.queue.items[idx + 1]]; S.dirty = true; render(); } }, "Down"),
+        h("button", { class: "danger", onclick: () => { if (confirm("Remove " + it.id + " from the queue?")) { S.queue.items.splice(idx, 1); S.dirty = true; render(); } } }, "Delete")),
+      h("div", { class: "grid", style: "margin-top:8px" },
+        f("Scene", h("select", { disabled: !editable, onchange: set("scene") }, opt(SCENES, it.scene))),
+        f("Palette", h("select", { disabled: !editable, onchange: set("palette") }, opt(PALETTES, it.palette))),
+        f("Key", h("select", { disabled: !editable, onchange: set("root") }, opt(ROOTS, it.root))),
+        f("Scale", h("select", { disabled: !editable, onchange: set("scale") }, opt(SCALES, it.scale))),
+        f("Seed", h("input", { type: "number", disabled: !editable, value: it.seed, onchange: set("seed", Number) })),
+        f("Status", h("select", { onchange: set("status") }, opt(["queued", "scheduled", "rendered", "failed"], it.status)))),
+      h("div", { class: "grid", style: "margin-top:8px;grid-template-columns:1fr 1fr" },
+        f("On-screen hook (your creative line)", h("input", { disabled: !editable, value: it.hook || "", maxlength: 60, oninput: set("hook") })),
+        f("Title override (blank = auto from real stats)", h("input", { disabled: !editable, value: it.title || "", maxlength: 100, oninput: set("title") }))),
+      it.notes ? h("div", { class: "small mute", style: "margin-top:6px" }, "Note: " + it.notes) : null);
+  });
+  const next = h("div", { class: "card" }, h("b", {}, "Next publish slots"),
+    h("div", { class: "small mute" }, "Timezone for the audience: " + S.config.timezone + " - slots " + (S.config.slots || []).join(", ")),
+    h("div", { class: "row small", style: "margin-top:6px" }, slots.slice(0, 5).map(s => h("span", { class: "chip" }, fmtZ(s, S.config.timezone)))));
+  return [bar, next, ...(cards.length ? cards : [h("div", { class: "msg" }, "Queue is empty. The daily job will auto-plan videos, but you can plan them here first.")])];
+}
+
+function viewHistory() {
+  const vids = (S.history.videos || []).slice().reverse();
+  if (!vids.length) return [h("div", { class: "msg" }, "Nothing rendered yet.")];
+  return [h("table", {}, h("tr", {}, ["Publishes", "Title", "Scene", "Status", "Link"].map(x => h("th", {}, x))),
+    vids.map(v => { const d = new Date(v.publish_at); return h("tr", {},
+      h("td", {}, fmtZ(d, S.config.timezone), h("div", { class: "mute small" }, fmtLocal(d))),
+      h("td", {}, v.title), h("td", {}, v.scene + " / " + v.palette + " / " + v.root),
+      h("td", {}, h("span", { class: "chip " + v.status }, d < new Date() && v.status === "scheduled" ? "published" : v.status)),
+      h("td", {}, v.url ? h("a", { href: v.url, target: "_blank", rel: "noopener" }, "open") : "-")); }))];
+}
+
+function viewSettings() {
+  const c = S.config;
+  const bind = (k, parse) => e => { c[k] = parse ? parse(e.target.type === "checkbox" ? e.target.checked : e.target.value) : e.target.value; };
+  const f = (label, el, hint) => h("label", {}, label, el, hint ? h("span", { class: "small mute" }, hint) : null);
+  return [h("div", { class: "card" }, h("div", { class: "grid" },
+    f("Audience timezone", h("select", { onchange: bind("timezone") }, opt(ZONES, c.timezone)), "US Eastern reaches the most viewers"),
+    f("Publish time(s) HH:MM", h("input", { value: (c.slots || []).join(","), onchange: e => { c.slots = e.target.value.split(",").map(x => x.trim()).filter(Boolean); } }), "e.g. 17:00 or 12:30,19:00"),
+    f("Videos kept scheduled ahead", h("input", { type: "number", min: 1, max: 14, value: c.buffer_days, onchange: bind("buffer_days", Number) })),
+    f("Upload mode", h("select", { onchange: bind("upload_mode") }, opt(["api", "artifact"], c.upload_mode)), "api = auto upload; artifact = you upload in Studio"),
+    f("Format", h("select", { onchange: bind("format") }, opt(["wide", "short"], c.format)), "wide = 1920x1080 long-form; short = vertical Short"),
+    f("Min video minutes", h("input", { type: "number", min: 1, max: 15, value: (c.target_minutes || [12, 15])[0], onchange: e => { c.target_minutes = c.target_minutes || [12, 15]; c.target_minutes[0] = +e.target.value; } }), "video = many rounds back to back"),
+    f("Max video minutes", h("input", { type: "number", min: 1, max: 15, value: (c.target_minutes || [12, 15])[1], onchange: e => { c.target_minutes = c.target_minutes || [12, 15]; c.target_minutes[1] = +e.target.value; } }), "kept under 15:00 (longer needs a verified channel)"),
+    f("Min seconds per round", h("input", { type: "number", value: c.target_seconds[0], onchange: e => { c.target_seconds[0] = +e.target.value; } })),
+    f("Max seconds per round", h("input", { type: "number", value: c.target_seconds[1], onchange: e => { c.target_seconds[1] = +e.target.value; } })),
+    f("Made for kids?", h("input", { type: "checkbox", checked: !!c.made_for_kids, onchange: bind("made_for_kids", Boolean) }), "Your legal call - read YouTube's guidance"),
+    f("Realistic synthetic media?", h("input", { type: "checkbox", checked: !!c.contains_synthetic_media, onchange: bind("contains_synthetic_media", Boolean) }), "Leave off for obvious animation")),
+    h("div", { class: "bar", style: "margin-top:12px" }, h("button", { class: "primary", onclick: saveConfig }, "Save settings")))];
+}
+
+function viewRuns() {
+  const cnt = h("input", { type: "number", min: 1, max: 7, placeholder: "auto", style: "width:90px" });
+  const dry = h("input", { type: "checkbox" });
+  const sc = h("select", {}, opt(SCENES, "grow_ball")), pal = h("select", {}, opt(PALETTES, "neon")), seed = h("input", { type: "number", value: 7, style: "width:90px" }), hook = h("input", { value: "Will it fit?" });
+  const runs = (S.runs || []).map(r => { const st = r.status === "completed" ? r.conclusion : (r.status === "queued" ? "queued_run" : r.status);
+    return h("tr", {}, h("td", {}, r.name), h("td", {}, h("span", { class: "chip " + st }, st)), h("td", {}, fmtLocal(new Date(r.created_at))), h("td", {}, h("a", { href: r.html_url, target: "_blank", rel: "noopener" }, "logs"))); });
+  return [
+    h("div", { class: "card" }, h("b", {}, "Run the daily job now"),
+      h("div", { class: "row", style: "margin-top:8px" }, "How many:", cnt, h("label", { class: "row" }, dry, "dry run (draft only, no upload)"),
+        h("button", { class: "primary", onclick: () => dispatch("daily.yml", { count: cnt.value || "", dry_run: String(dry.checked) }) }, "Run now"))),
+    h("div", { class: "card" }, h("b", {}, "Render a low-res preview to check an idea"),
+      h("div", { class: "row", style: "margin-top:8px" }, sc, pal, "seed", seed, hook,
+        h("button", { onclick: () => dispatch("preview.yml", { scene: sc.value, palette: pal.value, seed: String(seed.value), hook: hook.value }) }, "Render preview"),
+        h("span", { class: "small mute" }, "Result appears as an artifact on the run page"))),
+    h("div", { class: "bar" }, h("button", { onclick: loadRuns }, "Refresh runs")),
+    runs.length ? h("table", {}, h("tr", {}, ["Workflow", "Result", "Started", ""].map(x => h("th", {}, x))), runs) : h("div", { class: "msg" }, "Press Refresh runs.")];
+}
+
+const $ = s => document.querySelector(s);
+function render() {
+  const tabs = [["queue", "Queue"], ["history", "Scheduled & published"], ["runs", "Runs"], ["settings", "Settings"]];
+  const nav = $("#tabs"); nav.replaceChildren(...tabs.map(([k, label]) => h("button", { class: S.tab === k ? "on" : "", onclick: () => { S.tab = k; if (k === "runs" && !S.runs) loadRuns(); render(); } }, label)));
+  const app = $("#app"); app.replaceChildren();
+  if (S.msg) app.append(h("div", { class: "msg " + S.msg.kind }, S.msg.text));
+  if (!S.queue) return;
+  const view = { queue: viewQueue, history: viewHistory, runs: viewRuns, settings: viewSettings }[S.tab];
+  app.append(...view());
+}
+window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+$("#connect").addEventListener("click", connect);
+$("#forget").addEventListener("click", () => { localStorage.removeItem("sims_dash"); $("#token").value = ""; S.token = ""; S.queue = null; say("Token removed from this browser."); });
+try {
+  const saved = JSON.parse(localStorage.getItem("sims_dash") || "null");
+  if (saved) { $("#repo").value = saved.repo; $("#branch").value = saved.branch; $("#token").value = saved.token; connect(); } else render();
+} catch (e) { render(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+name: Daily video
+
+# Renders the next queued video(s), uploads them to YouTube as PRIVATE with a
+# scheduled publish time (status.publishAt) in US prime time, then commits the
+# updated queue/history back to the repo.
+#
+# cron is UTC and GitHub may start it 5-30 min late, so we render AHEAD of the
+# publish slot instead of at it. 11:17 UTC = 06:17 or 07:17 US Eastern.
+on:
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "How many videos to create now (blank = fill the buffer)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Render a low-res preview only: no upload, no state change"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240  # one 12-15 min 1080p video takes roughly 30-90 min to render
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: System packages (cairo, fonts, ffmpeg)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libcairo2 fonts-dejavu-core ffmpeg
+
+      - name: Python packages
+        run: pip install -r requirements.txt
+
+      - name: Render + upload
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          COUNT: ${{ github.event.inputs.count }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          ARGS=""
+          if [[ "$COUNT" =~ ^[0-9]+$ ]]; then ARGS="$ARGS --count $COUNT"; fi
+          if [ "$DRY_RUN" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          python -m sims run-next $ARGS
+
+      - name: Keep MP4s as artifact (artifact mode or dry run)
+        if: always() && (github.event.inputs.dry_run == 'true' || hashFiles('out/*.json') != '')
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos
+          path: |
+            out/*.mp4
+            out/*.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Commit queue + history
+        if: github.event.inputs.dry_run != 'true'
+        run: |
+          git config user.name "sims-bot"
+          git config user.email "sims-bot@users.noreply.github.com"
+          git add queue state
+          if git diff --cached --quiet; then echo "no state changes"; exit 0; fi
+          git commit -m "chore: update queue and history [skip ci]"
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push && break || sleep 5; done

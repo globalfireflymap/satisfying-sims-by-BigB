@@ -1,0 +1,94 @@
+import json
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from sims import metadata, planner  # noqa: E402
+from sims.render import plan_rounds, simulate_spec  # noqa: E402
+from sims.schedule import next_slots, parse_iso  # noqa: E402
+
+CFG = json.load(open(Path(__file__).resolve().parent.parent / "config.json"))
+
+
+class ScheduleTests(unittest.TestCase):
+    def test_slot_is_5pm_eastern_in_winter_and_summer(self):
+        # winter: 17:00 EST = 22:00 UTC ; summer: 17:00 EDT = 21:00 UTC
+        w = next_slots(CFG, datetime(2026, 1, 10, 12, 0, tzinfo=timezone.utc), [], 1)[0]
+        s = next_slots(CFG, datetime(2026, 7, 10, 12, 0, tzinfo=timezone.utc), [], 1)[0]
+        self.assertEqual((w.hour, s.hour), (22, 21))
+        self.assertEqual(w.astimezone(ZoneInfo("America/New_York")).hour, 17)
+        self.assertEqual(s.astimezone(ZoneInfo("America/New_York")).hour, 17)
+
+    def test_respects_lead_time_and_taken_slots(self):
+        now = datetime(2026, 1, 10, 21, 30, tzinfo=timezone.utc)  # 30 min before 17:00 EST
+        first = next_slots(CFG, now, [], 1)[0]
+        self.assertEqual(first.day, 11)  # lead time 60 min -> skips today's slot
+        second = next_slots(CFG, now, [first], 1)[0]
+        self.assertEqual(second.day, 12)
+
+    def test_spring_forward_day(self):
+        # US DST starts 2026-03-08; the 17:00 slot must stay 17:00 local
+        slots = next_slots(CFG, datetime(2026, 3, 6, 12, 0, tzinfo=timezone.utc), [], 4)
+        hours = [d.astimezone(ZoneInfo("America/New_York")).hour for d in slots]
+        self.assertEqual(hours, [17, 17, 17, 17])
+        self.assertEqual(parse_iso("2026-03-08T21:00:00Z").hour, 21)
+
+
+class PlannerTests(unittest.TestCase):
+    def test_variety(self):
+        items = planner.plan([], [], CFG, n=30, seed=5)
+        for a, b, c in zip(items, items[1:], items[2:]):
+            self.assertFalse(a["scene"] == b["scene"] == c["scene"])
+        for a, b in zip(items, items[1:]):
+            self.assertNotEqual(a["palette"], b["palette"])
+            self.assertNotEqual(a["root"], b["root"])
+        self.assertGreaterEqual(len({i["scene"] for i in items}), 3)
+        self.assertEqual(len({i["id"] for i in items}), 30)
+
+
+class SimTests(unittest.TestCase):
+    def test_every_scene_lands_in_duration_window(self):
+        for scene in ("grow_ball", "ring_escape", "battle_royale"):
+            for seed in (11, 12, 13):
+                spec = {"scene": scene, "seed": seed, "palette": "neon", "scale": "major", "root": "C"}
+                sc = simulate_spec(spec, CFG, 30, "wide", verbose=False)
+                lo, hi = CFG["target_seconds"]
+                self.assertTrue(lo <= sc.duration <= hi, (scene, seed, sc.duration))
+                self.assertGreater(len(sc.events), 5)
+
+    def test_metadata_is_valid(self):
+        for scene, stats in (("grow_ball", {"bounces": 88}), ("ring_escape", {"rings": 6, "escape_seconds": 31.2}),
+                             ("battle_royale", {"balls": 8, "winner": 3, "hp": 14})):
+            spec = {"id": "t-" + scene, "scene": scene, "scale": "dorian", "root": "A"}
+            m = metadata.build(spec, stats, CFG)
+            self.assertLessEqual(len(m["title"]), 100)
+            self.assertIn("#asmr", m["description"])
+            self.assertNotIn("{", m["title"])
+
+    def test_long_form_metadata_has_chapters(self):
+        stats = {"rounds": 14, "minutes": 13, "bounces": 1300, "chapters": [0.0, 55.2, 110.9, 170.0]}
+        m = metadata.build({"id": "t-long", "scene": "grow_ball", "scale": "major", "root": "C"}, stats, CFG)
+        self.assertIn("0:00 Round 1", m["description"])
+        self.assertIn("2:50 Round 4", m["description"])
+        self.assertLessEqual(len(m["title"]), 100)
+        self.assertNotIn("{", m["title"])
+
+
+class LongFormTests(unittest.TestCase):
+    def test_compilation_is_12_to_15_minutes(self):
+        lo, hi = CFG["target_minutes"]
+        for scene in ("grow_ball", "ring_escape", "battle_royale"):
+            spec = {"scene": scene, "seed": 21, "palette": "neon", "scale": "major", "root": "C", "hook": "x"}
+            rounds = plan_rounds(spec, CFG, 30, "wide", verbose=False)
+            total = sum(r.duration for r in rounds)
+            self.assertTrue(lo * 60 <= total <= hi * 60, (scene, total / 60))
+            self.assertEqual(rounds[0].hook, "x")
+            self.assertTrue(all(r.hook == "" for r in rounds[1:]))
+
+
+if __name__ == "__main__":
+    unittest.main()

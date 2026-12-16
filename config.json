@@ -1,0 +1,21 @@
+{
+  "channel_name": "Your Channel Name",
+  "timezone": "America/New_York",
+  "slots": ["17:00"],
+  "slots_by_weekday": {},
+  "min_lead_minutes": 60,
+  "buffer_days": 3,
+  "max_per_run": 1,
+  "format": "wide",
+  "fps": 30,
+  "crf": 18,
+  "target_seconds": [20, 60],
+  "target_minutes": [12, 15],
+  "upload_mode": "api",
+  "category_id": "24",
+  "default_language": "en",
+  "made_for_kids": false,
+  "contains_synthetic_media": false,
+  "privacy_if_immediate": "public",
+  "enabled_scenes": ["grow_ball", "ring_escape", "battle_royale"]
+}
