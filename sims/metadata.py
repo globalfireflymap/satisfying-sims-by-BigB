@@ -26,6 +26,10 @@ TITLES = {
     "brick_break": ["No Paddle, Just Physics: {bricks} Bricks", "One Ball vs {bricks} Bricks"],
     "pendulum_wave": ["{pendulums} Pendulums Fall Back Into Sync", "Watch {pendulums} Pendulums Make Waves"],
     "plinko": ["{balls} Balls Through {rows} Rows Of Pegs", "Watch The Bell Curve Build Itself"],
+    "string_art": ["Every Bounce Ties A String ({strings} Strings)", "A Ball Draws String Art"],
+    "polyrhythm": ["{lanes} Balls, One Perfect Landing", "Watch This Polyrhythm Line Up"],
+    "polygon_countdown": ["{sides} Sides To Zero", "Every Few Bounces It Loses A Side"],
+    "dot_eater": ["A Hungry Ball Eats {dots} Dots", "It Grows With Every Dot"],
     "battle_royale": [
         "{balls} Balls, Only One Survives",
         "Last Ball Standing: {balls}-Ball Battle Royale",
@@ -68,6 +72,22 @@ TITLES_LONG = {
         "{balls} Balls Drop Through The Pegs | {minutes} Min Satisfying Plinko",
         "Watch The Bell Curve Build Itself x{rounds} ({minutes} Minutes)",
     ],
+    "string_art": [
+        "Every Bounce Ties A String: {rounds} Pieces Of String Art | {minutes} Min",
+        "A Bouncing Ball Draws {strings} Strings ({minutes} Minutes Of Satisfying Art)",
+    ],
+    "polyrhythm": [
+        "Bouncing Polyrhythm: They All Land Together x{rounds} | {minutes} Min",
+        "Out Of Sync, Then Perfect: {rounds} Polyrhythms ({minutes} Minutes)",
+    ],
+    "polygon_countdown": [
+        "Every Few Bounces The Shape Loses A Side | {minutes} Min Satisfying",
+        "Octagon To Triangle To Nothing x{rounds} ({minutes} Minutes Of Relaxing Physics)",
+    ],
+    "dot_eater": [
+        "A Hungry Ball Eats {dots} Dots | {minutes} Min Satisfying Simulation",
+        "It Grows With Every Dot x{rounds} ({minutes} Minutes Of Relaxing Sounds)",
+    ],
     "mix": [
         "{rounds} Satisfying Simulations In One Video | {minutes} Min Compilation",
         "{scene_count} Kinds Of Oddly Satisfying Physics, {rounds} Rounds | {minutes} Min",
@@ -92,6 +112,10 @@ LEADS = {
     "brick_break": ["No paddle, no player: one ball bounces around a box until every brick is gone."],
     "pendulum_wave": ["Pendulums of different lengths swing out of step, make waves, and fall back into sync."],
     "plinko": ["Balls drop through a triangle of pegs and slowly build a bell curve in the bins."],
+    "string_art": ["A ball bounces in a circle and every bounce ties a new string to it, until it has drawn a piece of string art."],
+    "polyrhythm": ["Balls bounce in lanes at slightly different speeds. The rhythm drifts apart, then they all land together."],
+    "polygon_countdown": ["A ball bounces inside a spinning shape. Every few bounces the shape loses a side, until the triangle shatters."],
+    "dot_eater": ["A hungry ball hunts every dot in the circle and grows with each one it eats."],
     "mix": ["A long mix of different satisfying physics simulations, one round after another."],
 }
 
@@ -101,7 +125,8 @@ TAGS = ["satisfying", "oddly satisfying", "asmr", "physics simulation", "bouncin
 SCENE_LABEL = {
     "grow_ball": "Growing Ball", "ring_escape": "Ring Escape", "battle_royale": "Battle Royale",
     "ball_multiply": "Ball Multiply", "brick_break": "Brick Break", "pendulum_wave": "Pendulum Wave",
-    "plinko": "Plinko",
+    "plinko": "Plinko", "string_art": "String Art", "polyrhythm": "Polyrhythm",
+    "polygon_countdown": "Polygon Countdown", "dot_eater": "Dot Eater",
 }
 
 SCALE_LABEL = {

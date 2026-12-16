@@ -36,6 +36,7 @@
   .chip.rendered,.chip.in_progress,.chip.queued_run{color:var(--warn);border-color:var(--warn)}
   .chip.failed,.chip.failure{color:var(--bad);border-color:var(--bad)}
   .when{color:var(--warn);font-size:12px}
+  .when.bad{color:var(--bad)}
   .mute{color:var(--mute)}
   .msg{padding:10px 12px;border-radius:8px;margin-bottom:12px;background:var(--panel2);border:1px solid var(--line)}
   .msg.err{border-color:var(--bad);color:var(--bad)} .msg.ok{border-color:var(--ok);color:var(--ok)}
@@ -62,8 +63,8 @@
 
 <script>
 "use strict";
-const SCENES = ["grow_ball", "ring_escape", "battle_royale", "ball_multiply", "brick_break", "pendulum_wave", "plinko"];
-const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono", "forest", "lava", "aurora", "pastel", "cyber", "gold"];
+const SCENES = ["grow_ball", "ring_escape", "battle_royale", "ball_multiply", "brick_break", "pendulum_wave", "plinko", "string_art", "polyrhythm", "polygon_countdown", "dot_eater"];
+const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono", "forest", "lava", "aurora", "pastel", "cyber", "gold", "midnight", "coral", "lime", "berry", "ice", "retro"];
 const MODES = [["single", "Only this scene"], ["random", "Random scenes"], ["all", "All scenes one by one"]];
 const ROOTS = ["C", "D", "E", "F", "G", "A", "Bb"];
 const SCALES = ["pentatonic_major", "pentatonic_minor", "major", "dorian", "lydian"];
@@ -75,7 +76,11 @@ const HOOKS = {
   ball_multiply: ["Every bounce adds a ball", "How many balls at the end?", "1 ball becomes many"],
   brick_break: ["No paddle needed", "Which brick goes last?", "Watch it clear the wall"],
   pendulum_wave: ["Wait for them to line up", "Watch the waves form", "They all meet again"],
-  plinko: ["Where will it land?", "Watch the bell curve grow", "Pick a bin"]
+  plinko: ["Where will it land?", "Watch the bell curve grow", "Pick a bin"],
+  string_art: ["Every bounce ties a string", "Watch the art appear", "Wait for the last string"],
+  polyrhythm: ["Wait for them to land together", "Listen to the rhythm", "They all meet again"],
+  polygon_countdown: ["It loses a side every few bounces", "Watch it shatter", "Count the sides"],
+  dot_eater: ["It grows with every dot", "Which dot is last?", "Feed the ball"]
 };
 
 const S = { repo: "", branch: "main", token: "", tab: "queue", queue: null, qSha: null, config: null, cSha: null,
@@ -143,6 +148,15 @@ function nextSlots(cfg, takenIso, n) {
     }
   }
   return out;
+}
+function isoToZonedInput(iso, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(iso)).map(x => [x.type, x.value]));
+  return p.year + "-" + p.month + "-" + p.day + "T" + p.hour + ":" + p.minute;
+}
+function zonedInputToIso(v, tz) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v || "");
+  if (!m) return "";
+  return zonedToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], tz).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 const fmtZ = (dt, tz) => dt.toLocaleString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 const fmtLocal = dt => dt.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
@@ -215,8 +229,10 @@ function mark() { S.dirty = true; const b = $("#saveq"); if (b) { b.disabled = f
 
 /* ---------- views ---------- */
 function viewQueue() {
-  const taken = (S.history.videos || []).map(v => v.publish_at).filter(Boolean);
+  const custom = S.queue.items.filter(i => i.status === "queued" && i.publish_at).map(i => i.publish_at);
+  const taken = (S.history.videos || []).map(v => v.publish_at).filter(Boolean).concat(custom);
   const slots = nextSlots(S.config, taken, S.queue.items.length + 2);
+  const tz = S.config.timezone, minLead = Date.now() + (S.config.min_lead_minutes ?? 60) * 60000;
   let qi = 0;
   const bar = h("div", { class: "bar" },
     h("button", { class: "primary", id: "saveq", disabled: !S.dirty, onclick: saveQueue }, S.dirty ? "Save queue to GitHub *" : "Saved"),
@@ -228,11 +244,14 @@ function viewQueue() {
     const editable = it.status === "queued" || it.status === "failed";
     const set = (k, parse) => e => { it[k] = parse ? parse(e.target.value) : e.target.value; mark(); };
     const f = (label, el) => h("label", {}, label, el);
-    const when = it.status === "queued" && slots[qi] ? slots[qi++] : null;
+    const own = it.status === "queued" && it.publish_at ? new Date(it.publish_at) : null;
+    const when = own || (it.status === "queued" && slots[qi] ? slots[qi++] : null);
+    const ownBad = own && (isNaN(own) || own.getTime() < minLead);
     return h("div", { class: "card" + (editable ? "" : " off") },
       h("div", { class: "row" },
         h("span", { class: "mute small" }, "#" + (idx + 1)), h("b", {}, it.id), h("span", { class: "chip " + it.status }, it.status),
-        when ? h("span", { class: "when" }, "publishes " + fmtZ(when, S.config.timezone) + "  |  your time: " + fmtLocal(when)) : null,
+        when && !ownBad ? h("span", { class: "when" }, (own ? "publishes (your pick) " : "publishes ") + fmtZ(when, tz) + "  |  your time: " + fmtLocal(when)) : null,
+        ownBad ? h("span", { class: "when bad" }, "picked time is in the past or too soon - the next automatic slot will be used") : null,
         h("span", { class: "grow" }),
         h("button", { disabled: idx === 0, onclick: () => { [S.queue.items[idx - 1], S.queue.items[idx]] = [S.queue.items[idx], S.queue.items[idx - 1]]; S.dirty = true; render(); } }, "Up"),
         h("button", { disabled: idx === S.queue.items.length - 1, onclick: () => { [S.queue.items[idx + 1], S.queue.items[idx]] = [S.queue.items[idx], S.queue.items[idx + 1]]; S.dirty = true; render(); } }, "Down"),
@@ -243,6 +262,12 @@ function viewQueue() {
         f("Key", h("select", { disabled: !editable, onchange: set("root") }, opt(ROOTS, it.root))),
         f("Scale", h("select", { disabled: !editable, onchange: set("scale") }, opt(SCALES, it.scale))),
         f("Seed", h("input", { type: "number", disabled: !editable, value: it.seed, onchange: set("seed", Number) })),
+        f("Publish time (" + tz.split("/").pop().replace(/_/g, " ") + ")", h("span", { class: "row", style: "flex-wrap:nowrap;gap:4px" },
+          h("input", { type: "datetime-local", disabled: !editable, style: "min-width:0;flex:1",
+                       value: it.publish_at ? isoToZonedInput(it.publish_at, tz) : (when ? isoToZonedInput(when.toISOString(), tz) : ""),
+                       title: "Leave as is for the automatic slot, or pick your own date and time",
+                       onchange: e => { const v = zonedInputToIso(e.target.value, tz); if (v) it.publish_at = v; else delete it.publish_at; S.dirty = true; render(); } }),
+          it.publish_at && editable ? h("button", { title: "Back to the automatic slot", onclick: () => { delete it.publish_at; S.dirty = true; render(); } }, "Auto") : null)),
         f("Status", h("select", { onchange: set("status") }, opt(["queued", "scheduled", "rendered", "failed"], it.status)))),
       h("div", { class: "modes", role: "radiogroup", "aria-label": "Scenes in this video" },
         h("span", { class: "mute small" }, "Scenes in this video:"),

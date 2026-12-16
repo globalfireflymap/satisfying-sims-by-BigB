@@ -46,6 +46,25 @@ def next_slots(cfg: dict, now: datetime, taken, n: int = 1, horizon_days: int = 
     return out
 
 
+def pick_slot(cfg: dict, now: datetime, taken, wanted: str | None = None, log=print) -> datetime:
+    """Use the video's own publish time when it is valid, else the next automatic slot."""
+    taken_set = {parse_iso(t) if isinstance(t, str) else t for t in taken}
+    if wanted:
+        try:
+            dt = parse_iso(wanted)
+        except ValueError:
+            log(f"   ! publish time {wanted!r} is not a valid date - using the next automatic slot")
+        else:
+            lead = timedelta(minutes=int(cfg.get("min_lead_minutes", 60)))
+            if dt < now + lead:
+                log(f"   ! publish time {wanted} is in the past or too soon - using the next automatic slot")
+            elif dt in taken_set:
+                log(f"   ! publish time {wanted} is already used by another video - using the next automatic slot")
+            else:
+                return dt
+    return next_slot(cfg, now, taken_set)
+
+
 def next_slot(cfg: dict, now: datetime, taken) -> datetime:
     slots = next_slots(cfg, now, taken, 1)
     if not slots:

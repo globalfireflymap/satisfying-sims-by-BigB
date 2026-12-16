@@ -932,4 +932,385 @@ class Plinko(BaseScene):
             D.ball(ctx, cx + x, cy + y, r, cols[idx % len(cols)], glow_alpha=0.3)
 
 
-SCENES = {c.name: c for c in (GrowBall, RingEscape, BattleRoyale, BallMultiply, BrickBreak, PendulumWave, Plinko)}
+# ---------------------------------------------------------------------------
+class StringArt(BaseScene):
+    """Every bounce ties a new string from the wall to the ball: string art draws itself."""
+    name = "string_art"
+
+    def simulate(self) -> bool:
+        W, H, fps = self.W, self.H, self.fps
+        self.cx, self.cy = W / 2, H * 0.5
+        R = self.R = 0.40 * min(W, H)
+        target = self.target = max(25, int(self.p("strings", int(self.rng.integers(45, 90))) * (1.0 + 0.18 * self.bias)))
+        r = self.r = R * 0.04
+        g = self.p("gravity", 1000.0)
+        ang = float(self.rng.uniform(0, TAU))
+        x, y = float(self.rng.uniform(-0.2, 0.2)) * R, -0.25 * R
+        vx, vy = 950 * math.cos(ang), 950 * math.sin(ang) * 0.6
+        self.anchors = []  # (t, x, y)
+        self.colors = hsv_colors(target, 0.55, 1.0, float(self.rng.uniform(0, 1)))
+        sub, t, done = 8, 0.0, None
+        h = 1.0 / fps / sub
+        while t < 70:
+            for _ in range(sub):
+                t += h
+                vy += g * h
+                x += vx * h
+                y += vy * h
+                d = math.hypot(x, y)
+                if d + r >= R and done is None:
+                    nx, ny = x / d, y / d
+                    vn = vx * nx + vy * ny
+                    if vn > 0:
+                        vx -= 2 * vn * nx
+                        vy -= 2 * vn * ny
+                        sp = math.hypot(vx, vy)
+                        if sp < 520:
+                            vx, vy = vx * 520 / sp, vy * 520 / sp
+                        if vn > 60:
+                            self.note(t, len(self.anchors), 0.5 + vn / 2200.0, x / R * 0.6)
+                            self.anchors.append((t, nx * R, ny * R))
+                            self.bursts.append({"t": t, "type": "ripple", "x": self.cx + nx * R, "y": self.cy + ny * R,
+                                                "color": self.colors[len(self.anchors) - 1], "r": 34})
+                            if len(self.anchors) >= target:
+                                done = t
+                    x, y = nx * (R - r), ny * (R - r)
+            self.frames.append((x, y))
+            if done is not None and t - done >= HOLD_SECONDS:
+                break
+        if done is None:
+            return False
+        self.climax_t = done
+        self.finale_audio(done)
+        self.bursts.append({"t": done, "type": "burst", "x": self.cx + x, "y": self.cy + y, "n": 170, "speed": 900,
+                            "colors": self.colors[::7] + [self.palette["wall"]]})
+        self.stats = {"strings": target, "seconds": round(done, 1)}
+        self.finish()
+        return True
+
+    def hud_text(self, i, t):
+        return f"{sum(1 for a in self.anchors if a[0] <= t)} strings"
+
+    def final_text(self):
+        return "COMPLETE!"
+
+    def draw_scene(self, ctx, i, t):
+        x, y = self.frames[i]
+        cx, cy, R = self.cx, self.cy, self.R
+        wall = self.palette["wall"]
+        D.glow(ctx, cx, cy, R * 1.35, wall, 0.08)
+        D.arc_glow(ctx, cx, cy, R + 6, 0, TAU, 6, wall, 0.8)
+        ctx.set_line_width(2.2)
+        for k, (at, ax, ay) in enumerate(self.anchors):
+            if at > t:
+                break
+            c = self.colors[k]
+            ctx.set_source_rgba(c[0], c[1], c[2], 0.55)
+            ctx.move_to(cx + ax, cy + ay)
+            ctx.line_to(cx + x, cy + y)
+            ctx.stroke()
+        D.ball(ctx, cx + x, cy + y, self.r, lighten(wall, 0.4))
+
+
+# ---------------------------------------------------------------------------
+class Polyrhythm(BaseScene):
+    """Balls bounce in lanes, each a little faster; their rhythms drift apart and land together again."""
+    name = "polyrhythm"
+
+    def simulate(self) -> bool:
+        W, H, fps = self.W, self.H, self.fps
+        big = min(W, H)
+        n = self.n = int(self.p("lanes", int(self.rng.integers(8, 15))))
+        T = self.T = float(self.p("cycle", float(self.rng.uniform(24, 42)))) * (1.0 + 0.15 * self.bias)
+        if not (8 <= T <= 90):
+            return False
+        K = int(self.rng.integers(10, 17))
+        self.periods = [T / (K + k) for k in range(n)]
+        self.floor = H * 0.5 + 0.36 * big
+        width = min(W * 0.86, big * 1.5)
+        self.xs = [W / 2 - width / 2 + width * (k + 0.5) / n for k in range(n)]
+        hmax = 0.62 * big
+        self.heights = [hmax * (P / self.periods[0]) ** 2 for P in self.periods]
+        self.colors = hsv_colors(n, 0.6, 1.0, float(self.rng.uniform(0, 1)))
+        self.rb = min(0.022 * big, width / n * 0.3)
+        for k, P in enumerate(self.periods):
+            m = 1
+            while m * P < T - 0.05:
+                tt = m * P
+                self.events.append({"t": tt, "kind": "note", "deg": min(k, self.dmax), "vel": 0.42,
+                                    "pan": (k / max(n - 1, 1) - 0.5) * 0.8})
+                self.bursts.append({"t": tt, "type": "ripple", "x": self.xs[k], "y": self.floor, "color": self.colors[k], "r": 30})
+                m += 1
+        self.climax_t = T
+        self.finale_audio(T)
+        self.bursts.append({"t": T, "type": "burst", "x": W / 2, "y": self.floor - 40, "n": 170, "speed": 900, "colors": self.colors})
+        self.frames = list(range(int((T + HOLD_SECONDS) * fps)))
+        self.stats = {"lanes": n, "seconds": round(T, 1)}
+        self.finish()
+        return True
+
+    def height(self, k, t):
+        t = min(t, self.T)
+        ph = (t / self.periods[k]) % 1.0
+        return self.heights[k] * 4 * ph * (1 - ph)
+
+    def hud_text(self, i, t):
+        left = max(0.0, self.T - t)
+        return f"in sync in {left:.0f}s" if left > 0 else "IN SYNC"
+
+    def final_text(self):
+        return "IN SYNC!"
+
+    def draw_scene(self, ctx, i, t):
+        wall = self.palette["wall"]
+        x0, x1 = self.xs[0] - self.rb * 3, self.xs[-1] + self.rb * 3
+        for w, a in ((14, 0.08), (8, 0.15), (4, 1.0)):
+            ctx.set_source_rgba(wall[0], wall[1], wall[2], a)
+            ctx.set_line_width(w)
+            ctx.move_to(x0, self.floor + self.rb)
+            ctx.line_to(x1, self.floor + self.rb)
+            ctx.stroke()
+        for k in range(self.n):
+            c = self.colors[k]
+            ph = (min(t, self.T) / self.periods[k]) % 1.0
+            near = min(ph, 1 - ph) * self.periods[k]
+            flash = max(0.0, 1 - near / 0.12) if t > 0.1 else 0.0
+            ctx.set_source_rgba(c[0], c[1], c[2], 0.10 + 0.25 * flash)
+            ctx.set_line_width(2)
+            ctx.move_to(self.xs[k], self.floor)
+            ctx.line_to(self.xs[k], self.floor - self.heights[k])
+            ctx.stroke()
+            D.ball(ctx, self.xs[k], self.floor - self.height(k, t), self.rb * (1 + 0.25 * flash), lighten(c, 0.4 * flash), glow_alpha=0.3)
+
+
+# ---------------------------------------------------------------------------
+class PolygonCountdown(BaseScene):
+    """A ball in a spinning polygon; every few bounces it loses a side until the triangle shatters."""
+    name = "polygon_countdown"
+
+    def simulate(self) -> bool:
+        W, H, fps = self.W, self.H, self.fps
+        big = min(W, H)
+        self.cx, self.cy = W / 2, H * 0.5
+        R = self.R = 0.39 * big
+        S0 = self.S0 = int(self.p("sides", int(self.rng.integers(6, 10))))
+        B = max(3, int(self.p("bounces_per_side", int(self.rng.integers(9, 15))) * (1.0 + 0.2 * self.bias)))
+        self.B = B
+        r = self.r = 0.03 * big
+        g = self.p("gravity", 900.0)
+        om = float(self.rng.choice([-1, 1])) * float(self.rng.uniform(0.25, 0.55))
+        rot = float(self.rng.uniform(0, TAU))
+        x, y = 0.0, -0.1 * R
+        ang = float(self.rng.uniform(0, TAU))
+        vx, vy = 800 * math.cos(ang), 800 * math.sin(ang)
+        S, hits, t, done = S0, 0, 0.0, None
+        self.edge_hits = []  # (t, side index, sides at the time)
+        self.side_t = []      # times a side was lost
+        sub = 8
+        h = 1.0 / fps / sub
+        while t < 70:
+            for _ in range(sub):
+                t += h
+                rot += om * h
+                if done is not None:
+                    continue
+                vy += g * h
+                x += vx * h
+                y += vy * h
+                A = R * math.cos(math.pi / S)
+                for e in range(S):
+                    a = rot + TAU * (e + 0.5) / S
+                    nx, ny = math.cos(a), math.sin(a)
+                    dp = x * nx + y * ny
+                    if dp + r >= A:
+                        x -= (dp + r - A) * nx
+                        y -= (dp + r - A) * ny
+                        vn = vx * nx + vy * ny
+                        if vn > 0:
+                            vx -= 2 * vn * nx
+                            vy -= 2 * vn * ny
+                            sp = math.hypot(vx, vy)
+                            if sp < 560:
+                                vx, vy = vx * 560 / sp, vy * 560 / sp
+                            if vn > 60:
+                                hits += 1
+                                self.edge_hits.append((t, e, S))
+                                self.note(t, hits - 1, 0.5 + vn / 2200.0, nx * 0.6)
+                                self.bursts.append({"t": t, "type": "ripple", "x": self.cx + x + nx * r, "y": self.cy + y + ny * r,
+                                                    "color": self.palette["wall"], "r": 40})
+                                if hits % B == 0:
+                                    if S == 3:
+                                        done = t
+                                    else:
+                                        S -= 1
+                                        self.side_t.append(t)
+                                        self.events.append({"t": t, "kind": "chime", "deg": 2 * (S0 - S), "vel": 0.9, "pan": 0.0})
+                                        self.bursts.append({"t": t, "type": "burst", "x": self.cx + x, "y": self.cy + y,
+                                                            "n": 50, "speed": 450, "colors": self.palette["balls"]})
+                        break
+            self.frames.append((x, y, rot, S if done is None else 0))
+            if done is not None and t - done >= HOLD_SECONDS:
+                break
+        if done is None:
+            return False
+        self.climax_t = done
+        self.finale_audio(done)
+        self.bursts.append({"t": done, "type": "burst", "x": self.cx, "y": self.cy, "n": 220, "speed": 1000,
+                            "colors": self.palette["balls"] + [self.palette["wall"]]})
+        self.stats = {"sides": S0, "bounces": hits}
+        self.finish()
+        return True
+
+    def hud_text(self, i, t):
+        S = self.frames[i][3]
+        return f"{S} sides" if S else "SHATTERED"
+
+    def final_text(self):
+        return "SHATTERED!"
+
+    def draw_scene(self, ctx, i, t):
+        x, y, rot, S = self.frames[i]
+        cx, cy, R = self.cx, self.cy, self.R
+        wall = self.palette["wall"]
+        cols = self.palette["balls"]
+        if S:
+            col = lerp_c(cols[0], cols[1], (self.S0 - S) / max(self.S0 - 3, 1))
+            last = [h0 for h0 in self.side_t if 0 <= t - h0 < 0.3]
+            if last:
+                col = lighten(col, 0.6 * (1 - (t - last[-1]) / 0.3))
+            D.glow(ctx, cx, cy, R * 1.3, col, 0.08)
+            pts = [(cx + R * math.cos(rot + TAU * v / S), cy + R * math.sin(rot + TAU * v / S)) for v in range(S)]
+            for w, a in ((24, 0.07), (14, 0.13), (7, 1.0)):
+                ctx.set_source_rgba(col[0], col[1], col[2], a)
+                ctx.set_line_width(w)
+                ctx.move_to(*pts[0])
+                for q in pts[1:]:
+                    ctx.line_to(*q)
+                ctx.close_path()
+                ctx.stroke()
+            for ht, e, s_ in self.edge_hits[-6:]:
+                age = t - ht
+                if 0 <= age < 0.35 and s_ == S:
+                    p0, p1 = pts[e], pts[(e + 1) % S]
+                    c2 = lighten(col, 0.7)
+                    ctx.set_source_rgba(c2[0], c2[1], c2[2], 1 - age / 0.35)
+                    ctx.set_line_width(12)
+                    ctx.move_to(*p0)
+                    ctx.line_to(*p1)
+                    ctx.stroke()
+        bc = cols[2 % len(cols)]
+        for kk in range(1, 10):
+            j = max(0, i - kk * 2)
+            ctx.set_source_rgba(bc[0], bc[1], bc[2], 0.16 * (1 - kk / 10))
+            ctx.arc(cx + self.frames[j][0], cy + self.frames[j][1], max(self.r * (1 - kk / 14), 1), 0, TAU)
+            ctx.fill()
+        D.ball(ctx, cx + x, cy + y, self.r, bc)
+
+
+# ---------------------------------------------------------------------------
+class DotEater(BaseScene):
+    """A hungry ball hunts dots in a circle and grows with every one it eats."""
+    name = "dot_eater"
+
+    def simulate(self) -> bool:
+        W, H, fps = self.W, self.H, self.fps
+        big = min(W, H)
+        self.cx, self.cy = W / 2, H * 0.5
+        R = self.R = 0.40 * big
+        N = self.N = max(15, int(self.p("dots", int(self.rng.integers(70, 110))) * (1.0 + 0.18 * self.bias)))
+        self.dr = dr = 0.011 * big
+        self.r0 = r = 0.025 * big
+        self.growth = (0.085 * big - r) / N
+        dots = []
+        while len(dots) < N:
+            q = self.rng.uniform(-1, 1, 2) * R * 0.9
+            if 0.12 * R < math.hypot(*q) < 0.9 * R:
+                dots.append((float(q[0]), float(q[1])))
+        self.dots = dots
+        self.eaten_t = [None] * N
+        cols = self.palette["balls"]
+        self.dot_col = [cols[k % len(cols)] for k in range(N)]
+        speed = self.p("speed", 300.0)
+        turn = self.p("turn", 1.6)
+        x, y = 0.0, 0.0
+        a = float(self.rng.uniform(0, TAU))
+        sub, t, done, eaten, last_eat = 8, 0.0, None, 0, 0.0
+        h = 1.0 / fps / sub
+        while t < 70:
+            for _ in range(sub):
+                t += h
+                if done is not None:
+                    continue
+                best, bd = None, 1e18
+                for k, (qx, qy) in enumerate(dots):
+                    if self.eaten_t[k] is None:
+                        dd = (qx - x) ** 2 + (qy - y) ** 2
+                        if dd < bd:
+                            best, bd = k, dd
+                if best is not None:
+                    want = math.atan2(dots[best][1] - y, dots[best][0] - x)
+                    diff = wrap_angle(want - a)
+                    tr = turn * (1 + 2.0 * (t - last_eat))  # hungrier = sharper turns, so it never orbits a dot forever
+                    a += max(-tr * h, min(tr * h, diff))
+                x += speed * math.cos(a) * h
+                y += speed * math.sin(a) * h
+                d = math.hypot(x, y)
+                if d + r >= R:
+                    nx, ny = x / d, y / d
+                    vx, vy = math.cos(a), math.sin(a)
+                    vn = vx * nx + vy * ny
+                    if vn > 0:
+                        a = math.atan2(vy - 2 * vn * ny, vx - 2 * vn * nx)
+                        self.bursts.append({"t": t, "type": "ripple", "x": self.cx + nx * R, "y": self.cy + ny * R,
+                                            "color": self.palette["wall"], "r": 30})
+                    x, y = nx * (R - r), ny * (R - r)
+                if best is not None and bd < (r + dr) ** 2:
+                    self.eaten_t[best] = t
+                    last_eat = t
+                    eaten += 1
+                    r += self.growth
+                    self.note(t, eaten - 1, 0.7, x / R * 0.6)
+                    self.bursts.append({"t": t, "type": "burst", "x": self.cx + dots[best][0], "y": self.cy + dots[best][1],
+                                        "n": 14, "speed": 260, "colors": [self.dot_col[best]]})
+                    if eaten == N:
+                        done = t
+            self.frames.append((x, y, r, eaten))
+            if done is not None and t - done >= HOLD_SECONDS:
+                break
+        if done is None:
+            return False
+        self.climax_t = done
+        self.finale_audio(done)
+        self.bursts.append({"t": done, "type": "burst", "x": self.cx + x, "y": self.cy + y, "n": 170, "speed": 900,
+                            "colors": cols + [self.palette["wall"]]})
+        self.stats = {"dots": N, "seconds": round(done, 1)}
+        self.finish()
+        return True
+
+    def hud_text(self, i, t):
+        left = self.N - self.frames[i][3]
+        return f"{left} dot{'s' if left != 1 else ''} left" if left else "ALL EATEN"
+
+    def final_text(self):
+        return "ALL EATEN!"
+
+    def draw_scene(self, ctx, i, t):
+        x, y, r, _ = self.frames[i]
+        cx, cy, R = self.cx, self.cy, self.R
+        wall = self.palette["wall"]
+        D.glow(ctx, cx, cy, R * 1.35, wall, 0.08)
+        D.arc_glow(ctx, cx, cy, R + 6, 0, TAU, 7, wall, 0.85)
+        pulse = 1 + 0.15 * math.sin(t * 5)
+        for k, (qx, qy) in enumerate(self.dots):
+            et = self.eaten_t[k]
+            if et is not None and et <= t:
+                continue
+            c = self.dot_col[k]
+            ctx.set_source_rgba(c[0], c[1], c[2], 1.0)
+            ctx.arc(cx + qx, cy + qy, self.dr * pulse, 0, TAU)
+            ctx.fill()
+        D.ball(ctx, cx + x, cy + y, r, lighten(wall, 0.35))
+
+
+SCENES = {c.name: c for c in (GrowBall, RingEscape, BattleRoyale, BallMultiply, BrickBreak, PendulumWave, Plinko,
+                                      StringArt, Polyrhythm, PolygonCountdown, DotEater)}

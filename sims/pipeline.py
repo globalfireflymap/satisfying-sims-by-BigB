@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import metadata, planner
 from .render import render_spec
-from .schedule import next_slot, parse_iso, to_iso
+from .schedule import parse_iso, pick_slot, to_iso
 
 
 def load_json(path: Path, default):
@@ -67,7 +67,10 @@ def run_next(root: Path, count: int | None = None, dry_run: bool = False, mode: 
             todo = new
         spec = todo[0]
         taken = [v["publish_at"] for v in hist["videos"] if v.get("publish_at")] + [r["publish_at"] for r in results]
-        slot = next_slot(cfg, now, taken)
+        # times picked by hand for other queued videos are reserved too
+        taken += [i["publish_at"] for i in queue["items"]
+                  if i is not spec and i.get("status") == "queued" and i.get("publish_at")]
+        slot = pick_slot(cfg, now, taken, spec.get("publish_at"), log=log)
         slot_iso = to_iso(slot)
         log(f"-> {spec['id']} ({spec['scene']}) will publish at {slot_iso}")
         out_path = out_dir / f"{spec['id']}.mp4"

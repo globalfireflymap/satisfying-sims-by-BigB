@@ -96,7 +96,7 @@ def _round_stats(rounds: list) -> dict:
         return dict(rounds[0].stats)
     stats: dict = {"rounds": len(rounds), "minutes": int(round(sum(r.duration for r in rounds) / 60))}
     stats["scene_count"] = len({r.spec["scene"] for r in rounds})
-    for key in ("bounces", "rings", "balls", "bricks", "pendulums"):
+    for key in ("bounces", "rings", "balls", "bricks", "pendulums", "strings", "dots"):
         vals = [r.stats[key] for r in rounds if key in r.stats]
         if vals:
             stats[key] = int(sum(vals))

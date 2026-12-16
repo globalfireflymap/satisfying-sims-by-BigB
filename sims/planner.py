@@ -31,6 +31,10 @@ HOOKS = {
     "brick_break": ["No paddle needed", "Which brick goes last?", "Watch it clear the wall"],
     "pendulum_wave": ["Wait for them to line up", "Watch the waves form", "They all meet again"],
     "plinko": ["Where will it land?", "Watch the bell curve grow", "Pick a bin"],
+    "string_art": ["Every bounce ties a string", "Watch the art appear", "Wait for the last string"],
+    "polyrhythm": ["Wait for them to land together", "Listen to the rhythm", "They all meet again"],
+    "polygon_countdown": ["It loses a side every few bounces", "Watch it shatter", "Count the sides"],
+    "dot_eater": ["It grows with every dot", "Which dot is last?", "Feed the ball"],
 }
 
 

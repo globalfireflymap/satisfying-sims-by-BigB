@@ -11,7 +11,7 @@ from sims import metadata, planner  # noqa: E402
 from sims.render import plan_rounds, simulate_spec  # noqa: E402
 from sims.scenes import SCENES  # noqa: E402
 from sims.theory import PALETTES  # noqa: E402
-from sims.schedule import next_slots, parse_iso  # noqa: E402
+from sims.schedule import next_slots, parse_iso, pick_slot  # noqa: E402
 
 CFG = json.load(open(Path(__file__).resolve().parent.parent / "config.json"))
 
@@ -40,6 +40,19 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(parse_iso("2026-03-08T21:00:00Z").hour, 21)
 
 
+    def test_custom_publish_time(self):
+        now = datetime(2026, 1, 10, 12, 0, tzinfo=timezone.utc)
+        quiet = lambda *_: None
+        self.assertEqual(pick_slot(CFG, now, [], "2026-01-20T15:30:00Z", log=quiet), parse_iso("2026-01-20T15:30:00Z"))
+        auto = next_slots(CFG, now, [], 1)[0]
+        self.assertEqual(pick_slot(CFG, now, [], "2026-01-01T15:30:00Z", log=quiet), auto)  # past -> auto
+        self.assertEqual(pick_slot(CFG, now, [], "garbage", log=quiet), auto)
+        taken = ["2026-01-20T15:30:00Z"]
+        self.assertEqual(pick_slot(CFG, now, taken, "2026-01-20T15:30:00Z", log=quiet), auto)  # clash -> auto
+        # an automatic slot never lands on a time reserved by hand
+        self.assertNotEqual(pick_slot(CFG, now, [auto], None, log=quiet), auto)
+
+
 class PlannerTests(unittest.TestCase):
     def test_variety(self):
         items = planner.plan([], [], CFG, n=30, seed=5)
@@ -54,8 +67,8 @@ class PlannerTests(unittest.TestCase):
 
 class SimTests(unittest.TestCase):
     def test_every_scene_lands_in_duration_window(self):
-        self.assertEqual(len(SCENES), 7)
-        self.assertEqual(len(PALETTES), 12)
+        self.assertEqual(len(SCENES), 11)
+        self.assertEqual(len(PALETTES), 18)
         for scene in SCENES:
             for seed in (11, 12, 13):
                 spec = {"scene": scene, "seed": seed, "palette": "neon", "scale": "major", "root": "C"}
