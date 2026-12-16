@@ -56,6 +56,14 @@ def run_next(root: Path, count: int | None = None, dry_run: bool = False, mode: 
         _summary(["### Satisfying Sims", f"Buffer full ({len(ahead)} videos scheduled ahead). Nothing to do."])
         return []
 
+    if mode == "api" and not dry_run:  # fail in seconds, not after a long render
+        missing = [k for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN") if not os.environ.get(k)]
+        if missing:
+            msg = (f"Missing or empty GitHub secret(s): {', '.join(missing)}. Add them in the repo's "
+                   "Settings -> Secrets and variables -> Actions (see README), then re-run.")
+            _summary(["### Satisfying Sims - FAILED", msg])
+            raise SystemExit(msg)
+
     results: list[dict] = []
     for _ in range(count):
         todo = [i for i in queue["items"] if i.get("status") == "queued"]
