@@ -43,6 +43,9 @@
   a{color:var(--acc)}
   .small{font-size:12px}
   h2{font-size:15px;margin:18px 0 8px}
+  .modes{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:8px}
+  .modes .radio{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+  .modes input[type=radio]{width:auto;margin:0;accent-color:var(--acc)}
 </style>
 </head>
 <body>
@@ -59,15 +62,20 @@
 
 <script>
 "use strict";
-const SCENES = ["grow_ball", "ring_escape", "battle_royale"];
-const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono"];
+const SCENES = ["grow_ball", "ring_escape", "battle_royale", "ball_multiply", "brick_break", "pendulum_wave", "plinko"];
+const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono", "forest", "lava", "aurora", "pastel", "cyber", "gold"];
+const MODES = [["single", "Only this scene"], ["random", "Random scenes"], ["all", "All scenes one by one"]];
 const ROOTS = ["C", "D", "E", "F", "G", "A", "Bb"];
 const SCALES = ["pentatonic_major", "pentatonic_minor", "major", "dorian", "lydian"];
 const ZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles"];
 const HOOKS = {
   grow_ball: ["Will it fit in the circle?", "It gets bigger every bounce", "Watch the last 5 seconds", "How many bounces to fill it?", "Wait for the last note"],
   ring_escape: ["Can the ball escape every ring?", "Find the gap", "One way out", "Will it make it out?", "Count the rings"],
-  battle_royale: ["Only one ball survives", "Pick your winner", "Who is the last ball standing?", "Every hit costs HP", "Bet on a number"]
+  battle_royale: ["Only one ball survives", "Pick your winner", "Who is the last ball standing?", "Every hit costs HP", "Bet on a number"],
+  ball_multiply: ["Every bounce adds a ball", "How many balls at the end?", "1 ball becomes many"],
+  brick_break: ["No paddle needed", "Which brick goes last?", "Watch it clear the wall"],
+  pendulum_wave: ["Wait for them to line up", "Watch the waves form", "They all meet again"],
+  plinko: ["Where will it land?", "Watch the bell curve grow", "Pick a bin"]
 };
 
 const S = { repo: "", branch: "main", token: "", tab: "queue", queue: null, qSha: null, config: null, cSha: null,
@@ -157,7 +165,7 @@ function planItems(n) {
       palette: rnd(PALETTES.filter(p => !last(2, "palette").includes(p))),
       scale: rnd(SCALES.filter(p => !last(1, "scale").includes(p))),
       root: rnd(ROOTS.filter(p => !last(2, "root").includes(p))),
-      hook: rnd(hooks.length ? hooks : HOOKS[scene]), title: "", params: {}, status: "queued", notes: "" });
+      hook: rnd(hooks.length ? hooks : HOOKS[scene]), title: "", params: {}, scene_mode: "single", status: "queued", notes: "" });
   }
   return out;
 }
@@ -213,7 +221,7 @@ function viewQueue() {
   const bar = h("div", { class: "bar" },
     h("button", { class: "primary", id: "saveq", disabled: !S.dirty, onclick: saveQueue }, S.dirty ? "Save queue to GitHub *" : "Saved"),
     h("button", { onclick: () => { S.queue.items.push(...planItems(7)); S.dirty = true; render(); } }, "+ Auto-plan 7 varied videos"),
-    h("button", { onclick: () => { S.queue.items.push({ id: new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + hex(5), scene: "grow_ball", seed: 1 + Math.floor(Math.random() * 99999), palette: "neon", scale: "pentatonic_major", root: "D", hook: "", title: "", params: {}, status: "queued", notes: "" }); S.dirty = true; render(); } }, "+ Add one"),
+    h("button", { onclick: () => { S.queue.items.push({ id: new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + hex(5), scene: "grow_ball", seed: 1 + Math.floor(Math.random() * 99999), palette: "neon", scale: "pentatonic_major", root: "D", hook: "", title: "", params: {}, scene_mode: "single", status: "queued", notes: "" }); S.dirty = true; render(); } }, "+ Add one"),
     h("span", { class: "grow" }),
     h("span", { class: "mute small" }, "Order = publish order. Hooks are the text shown on screen - write your own for each video."));
   const cards = S.queue.items.map((it, idx) => {
@@ -230,12 +238,18 @@ function viewQueue() {
         h("button", { disabled: idx === S.queue.items.length - 1, onclick: () => { [S.queue.items[idx + 1], S.queue.items[idx]] = [S.queue.items[idx], S.queue.items[idx + 1]]; S.dirty = true; render(); } }, "Down"),
         h("button", { class: "danger", onclick: () => { if (confirm("Remove " + it.id + " from the queue?")) { S.queue.items.splice(idx, 1); S.dirty = true; render(); } } }, "Delete")),
       h("div", { class: "grid", style: "margin-top:8px" },
-        f("Scene", h("select", { disabled: !editable, onchange: set("scene") }, opt(SCENES, it.scene))),
+        f((it.scene_mode || "single") === "single" ? "Scene" : "First scene", h("select", { disabled: !editable, onchange: set("scene") }, opt(SCENES, it.scene))),
         f("Palette", h("select", { disabled: !editable, onchange: set("palette") }, opt(PALETTES, it.palette))),
         f("Key", h("select", { disabled: !editable, onchange: set("root") }, opt(ROOTS, it.root))),
         f("Scale", h("select", { disabled: !editable, onchange: set("scale") }, opt(SCALES, it.scale))),
         f("Seed", h("input", { type: "number", disabled: !editable, value: it.seed, onchange: set("seed", Number) })),
         f("Status", h("select", { onchange: set("status") }, opt(["queued", "scheduled", "rendered", "failed"], it.status)))),
+      h("div", { class: "modes", role: "radiogroup", "aria-label": "Scenes in this video" },
+        h("span", { class: "mute small" }, "Scenes in this video:"),
+        MODES.map(([val, label]) => h("label", { class: "radio" },
+          h("input", { type: "radio", name: "mode-" + idx + "-" + it.id, value: val, disabled: !editable,
+                       checked: (it.scene_mode || "single") === val,
+                       onchange: () => { it.scene_mode = val; S.dirty = true; render(); } }), label))),
       h("div", { class: "grid", style: "margin-top:8px;grid-template-columns:1fr 1fr" },
         f("On-screen hook (your creative line)", h("input", { disabled: !editable, value: it.hook || "", maxlength: 60, oninput: set("hook") })),
         f("Title override (blank = auto from real stats)", h("input", { disabled: !editable, value: it.title || "", maxlength: 100, oninput: set("title") }))),
@@ -253,7 +267,7 @@ function viewHistory() {
   return [h("table", {}, h("tr", {}, ["Publishes", "Title", "Scene", "Status", "Link"].map(x => h("th", {}, x))),
     vids.map(v => { const d = new Date(v.publish_at); return h("tr", {},
       h("td", {}, fmtZ(d, S.config.timezone), h("div", { class: "mute small" }, fmtLocal(d))),
-      h("td", {}, v.title), h("td", {}, v.scene + " / " + v.palette + " / " + v.root),
+      h("td", {}, v.title), h("td", {}, (v.scene_mode && v.scene_mode !== "single" ? (v.scene_mode === "all" ? "all scenes" : "random scenes") + " from " : "") + v.scene + " / " + v.palette + " / " + v.root),
       h("td", {}, h("span", { class: "chip " + v.status }, d < new Date() && v.status === "scheduled" ? "published" : v.status)),
       h("td", {}, v.url ? h("a", { href: v.url, target: "_blank", rel: "noopener" }, "open") : "-")); }))];
 }

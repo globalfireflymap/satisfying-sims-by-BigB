@@ -9,6 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sims import metadata, planner  # noqa: E402
 from sims.render import plan_rounds, simulate_spec  # noqa: E402
+from sims.scenes import SCENES  # noqa: E402
+from sims.theory import PALETTES  # noqa: E402
 from sims.schedule import next_slots, parse_iso  # noqa: E402
 
 CFG = json.load(open(Path(__file__).resolve().parent.parent / "config.json"))
@@ -52,7 +54,9 @@ class PlannerTests(unittest.TestCase):
 
 class SimTests(unittest.TestCase):
     def test_every_scene_lands_in_duration_window(self):
-        for scene in ("grow_ball", "ring_escape", "battle_royale"):
+        self.assertEqual(len(SCENES), 7)
+        self.assertEqual(len(PALETTES), 12)
+        for scene in SCENES:
             for seed in (11, 12, 13):
                 spec = {"scene": scene, "seed": seed, "palette": "neon", "scale": "major", "root": "C"}
                 sc = simulate_spec(spec, CFG, 30, "wide", verbose=False)
@@ -81,13 +85,35 @@ class SimTests(unittest.TestCase):
 class LongFormTests(unittest.TestCase):
     def test_compilation_is_12_to_15_minutes(self):
         lo, hi = CFG["target_minutes"]
-        for scene in ("grow_ball", "ring_escape", "battle_royale"):
+        for scene in SCENES:
             spec = {"scene": scene, "seed": 21, "palette": "neon", "scale": "major", "root": "C", "hook": "x"}
             rounds = plan_rounds(spec, CFG, 30, "wide", verbose=False)
             total = sum(r.duration for r in rounds)
             self.assertTrue(lo * 60 <= total <= hi * 60, (scene, total / 60))
             self.assertEqual(rounds[0].hook, "x")
             self.assertTrue(all(r.hook == "" for r in rounds[1:]))
+            self.assertTrue(all(r.spec["scene"] == scene for r in rounds))  # default: only this scene
+
+    def test_scene_modes(self):
+        base = {"scene": "plinko", "seed": 4, "palette": "lava", "scale": "major", "root": "C", "hook": ""}
+        order = CFG["enabled_scenes"]
+        rounds = plan_rounds(dict(base, scene_mode="all"), CFG, 30, "wide", verbose=False)
+        got = [r.spec["scene"] for r in rounds]
+        start = order.index("plinko")
+        self.assertEqual(got, [order[(start + i) % len(order)] for i in range(len(got))])
+        rounds = plan_rounds(dict(base, scene_mode="random"), CFG, 30, "wide", verbose=False)
+        got = [r.spec["scene"] for r in rounds]
+        self.assertEqual(got[0], "plinko")
+        self.assertTrue(all(a != b for a, b in zip(got, got[1:])))
+        self.assertGreaterEqual(len(set(got)), 4)
+        total = sum(r.duration for r in rounds)
+        self.assertTrue(CFG["target_minutes"][0] * 60 <= total <= CFG["target_minutes"][1] * 60)
+
+    def test_mixed_title(self):
+        stats = {"rounds": 20, "minutes": 13, "scene_count": 7, "balls": 300, "chapters": [0, 30, 60]}
+        m = metadata.build({"id": "t-mix", "scene": "plinko", "scale": "major", "root": "C"}, stats, CFG)
+        self.assertNotIn("{", m["title"])
+        self.assertIn("13", m["title"])
 
 
 if __name__ == "__main__":

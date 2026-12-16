@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       scene:
-        description: "grow_ball | ring_escape | battle_royale"
+        description: "grow_ball | ring_escape | battle_royale | ball_multiply | brick_break | pendulum_wave | plinko"
         default: "grow_ball"
       seed:
         default: "7"
       palette:
-        description: "neon | sunset | mint | candy | ocean | mono"
+        description: "neon | sunset | mint | candy | ocean | mono | forest | lava | aurora | pastel | cyber | gold"
         default: "neon"
       hook:
         default: "Will it fit?"

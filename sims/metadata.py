@@ -22,6 +22,10 @@ TITLES = {
         "{rings} Rings, One Ball, One Way Out",
         "Escaping {rings} Rings Took {escape_seconds} Seconds",
     ],
+    "ball_multiply": ["Every Bounce Adds A Ball ({balls} Balls)", "1 Ball Becomes {balls} Balls"],
+    "brick_break": ["No Paddle, Just Physics: {bricks} Bricks", "One Ball vs {bricks} Bricks"],
+    "pendulum_wave": ["{pendulums} Pendulums Fall Back Into Sync", "Watch {pendulums} Pendulums Make Waves"],
+    "plinko": ["{balls} Balls Through {rows} Rows Of Pegs", "Watch The Bell Curve Build Itself"],
     "battle_royale": [
         "{balls} Balls, Only One Survives",
         "Last Ball Standing: {balls}-Ball Battle Royale",
@@ -48,6 +52,27 @@ TITLES_LONG = {
         "Last Ball Standing x{rounds} ({minutes} Minutes Of Oddly Satisfying Physics)",
         "{balls} Balls Fight In {rounds} Rounds | {minutes} Min Relaxing Simulation",
     ],
+    "ball_multiply": [
+        "Every Bounce Adds A Ball: {rounds} Rounds, {balls} Balls | {minutes} Min",
+        "1 Ball Becomes Many x{rounds} ({minutes} Minutes Of Satisfying Bounces)",
+    ],
+    "brick_break": [
+        "A Ball Smashes {bricks} Bricks With No Paddle | {minutes} Min Satisfying",
+        "{rounds} Walls Of Bricks, One Ball ({minutes} Minutes Of Relaxing Sounds)",
+    ],
+    "pendulum_wave": [
+        "Pendulums Fall In And Out Of Sync {rounds} Times | {minutes} Min Relaxing ASMR",
+        "Pendulum Waves x{rounds}: Watch Them Line Up ({minutes} Minutes)",
+    ],
+    "plinko": [
+        "{balls} Balls Drop Through The Pegs | {minutes} Min Satisfying Plinko",
+        "Watch The Bell Curve Build Itself x{rounds} ({minutes} Minutes)",
+    ],
+    "mix": [
+        "{rounds} Satisfying Simulations In One Video | {minutes} Min Compilation",
+        "{scene_count} Kinds Of Oddly Satisfying Physics, {rounds} Rounds | {minutes} Min",
+        "The Most Satisfying {minutes} Minutes: {rounds} Physics Simulations",
+    ],
 }
 
 LEADS = {
@@ -63,10 +88,21 @@ LEADS = {
         "Every collision costs HP. The arena shrinks as balls are knocked out.",
         "A tiny battle royale: bounce, collide, survive.",
     ],
+    "ball_multiply": ["One ball bounces in a circle, and every bounce releases one more ball."],
+    "brick_break": ["No paddle, no player: one ball bounces around a box until every brick is gone."],
+    "pendulum_wave": ["Pendulums of different lengths swing out of step, make waves, and fall back into sync."],
+    "plinko": ["Balls drop through a triangle of pegs and slowly build a bell curve in the bins."],
+    "mix": ["A long mix of different satisfying physics simulations, one round after another."],
 }
 
 TAGS = ["satisfying", "oddly satisfying", "asmr", "physics simulation", "bouncing ball",
         "relaxing", "satisfying sounds", "python", "2d simulation", "calming"]
+
+SCENE_LABEL = {
+    "grow_ball": "Growing Ball", "ring_escape": "Ring Escape", "battle_royale": "Battle Royale",
+    "ball_multiply": "Ball Multiply", "brick_break": "Brick Break", "pendulum_wave": "Pendulum Wave",
+    "plinko": "Plinko",
+}
 
 SCALE_LABEL = {
     "pentatonic_major": "major pentatonic", "pentatonic_minor": "minor pentatonic",
@@ -79,6 +115,9 @@ def build(spec: dict, stats: dict, cfg: dict) -> dict:
     scene = spec["scene"]
     fmt = dict(stats)
     long_form = "rounds" in fmt
+    mixed = long_form and fmt.get("scene_count", 1) > 1
+    if mixed:
+        scene = "mix"
     pool = TITLES_LONG[scene] if long_form else TITLES[scene]
     title = (spec.get("title") or "").strip() or rnd.choice(pool).format(**fmt)
     title = title[:100]
@@ -96,9 +135,11 @@ def build(spec: dict, stats: dict, cfg: dict) -> dict:
     chapters = fmt.get("chapters") or []
     if long_form and len(chapters) >= 3:  # YouTube chapters: first at 0:00, >= 3 of them, each >= 10 s
         lines.append("Rounds:")
-        for i, st in enumerate(chapters):
+        for i, ch in enumerate(chapters):
+            st, name = (ch[0], ch[1]) if isinstance(ch, (list, tuple)) else (ch, "")
             st = int(st)
-            lines.append(f"{st // 60}:{st % 60:02d} Round {i + 1}")
+            label = f" - {SCENE_LABEL.get(name, name)}" if mixed and name else ""
+            lines.append(f"{st // 60}:{st % 60:02d} Round {i + 1}{label}")
         lines.append("")
     lines.append(" ".join(tags))
     extra = [t for t in rnd.sample(TAGS, 7)]

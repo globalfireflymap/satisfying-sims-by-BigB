@@ -458,4 +458,478 @@ class BattleRoyale(BaseScene):
                 D.glow(ctx, x, y, self.r * 4.5, col, 0.5)
 
 
-SCENES = {c.name: c for c in (GrowBall, RingEscape, BattleRoyale)}
+# ---------------------------------------------------------------------------
+class BallMultiply(BaseScene):
+    """A leader ball bounces in a circle; every bounce releases one more ball."""
+    name = "ball_multiply"
+
+    def simulate(self) -> bool:
+        W, H, fps = self.W, self.H, self.fps
+        self.cx, self.cy = W / 2, H * 0.5
+        R = self.R = 0.40 * min(W, H)
+        target = int(self.p("balls", int(self.rng.integers(45, 96))) * (1.0 + 0.18 * self.bias))
+        target = self.target = max(target, 20)
+        r = self.r = R * 0.045
+        rs = self.rs = R * 0.03
+        g = self.p("gravity", 1000.0)
+        ang = float(self.rng.uniform(0, TAU))
+        x, y = 0.0, -0.25 * R
+        vx, vy = 950 * math.cos(ang), 950 * math.sin(ang) * 0.6
+        pos = np.zeros((0, 2))
+        vel = np.zeros((0, 2))
+        sub = 8
+        h = 1.0 / fps / sub
+        t, done = 0.0, None
+        self.hits = []
+        while t < 70:
+            for _ in range(sub):
+                t += h
+                vy += g * h
+                x += vx * h
+                y += vy * h
+                d = math.hypot(x, y)
+                if d + r >= R and done is None:
+                    nx, ny = x / d, y / d
+                    vn = vx * nx + vy * ny
+                    if vn > 0:
+                        vx -= 2 * vn * nx
+                        vy -= 2 * vn * ny
+                        sp = math.hypot(vx, vy)
+                        if sp < 520:
+                            vx, vy = vx * 520 / sp, vy * 520 / sp
+                        if vn > 60:
+                            k = len(pos)
+                            self.note(t, k, 0.5 + vn / 2200.0, x / R * 0.6)
+                            self.hits.append((t, math.atan2(ny, nx)))
+                            a2 = math.atan2(vy, vx) + float(self.rng.uniform(-0.6, 0.6))
+                            s2 = float(self.rng.uniform(500, 900))
+                            pos = np.vstack([pos, [[x - nx * 2 * r, y - ny * 2 * r]]])
+                            vel = np.vstack([vel, [[s2 * math.cos(a2), s2 * math.sin(a2)]]])
+                            self.bursts.append({"t": t, "type": "ripple", "x": self.cx + nx * R, "y": self.cy + ny * R,
+                                                "color": self.palette["wall"], "r": 40})
+                            if len(pos) >= target:
+                                done = t
+                    x, y = nx * (R - r), ny * (R - r)
+                if len(pos):
+                    vel[:, 1] += g * h
+                    pos += vel * h
+                    dd = np.hypot(pos[:, 0], pos[:, 1])
+                    m = dd + rs >= R
+                    if m.any():
+                        n_ = pos[m] / dd[m, None]
+                        vn_ = np.sum(vel[m] * n_, axis=1)
+                        out = vn_ > 0
+                        vel[m] -= (2 * np.where(out, vn_, 0.0))[:, None] * n_
+                        pos[m] = n_ * (R - rs)
+                        sp = np.hypot(vel[:, 0], vel[:, 1])
+                        slow = sp < 450
+                        vel[slow] *= (450 / (sp[slow] + 1e-9))[:, None]
+            self.frames.append((x, y, pos.astype(np.float32).copy()))
+            if done is not None and t - done >= HOLD_SECONDS:
+                break
+        if done is None:
+            return False
+        self.climax_t = done
+        self.finale_audio(done)
+        self.bursts.append({"t": done, "type": "burst", "x": self.cx + x, "y": self.cy + y, "n": 170, "speed": 900,
+                            "colors": self.palette["balls"] + [self.palette["wall"]]})
+        self.stats = {"balls": len(pos), "seconds": round(done, 1)}
+        self.finish()
+        return True
+
+    def hud_text(self, i, t):
+        return f"{len(self.frames[i][2]) + 1} balls"
+
+    def final_text(self):
+        return f"{self.target + 1} BALLS!"
+
+    def draw_scene(self, ctx, i, t):
+        x, y, pos = self.frames[i]
+        cx, cy, R = self.cx, self.cy, self.R
+        wall = self.palette["wall"]
+        D.glow(ctx, cx, cy, R * 1.35, wall, 0.10)
+        D.arc_glow(ctx, cx, cy, R + 6, 0, TAU, 8, wall, 0.9)
+        for ht, ang in self.hits[-40:]:
+            age = t - ht
+            if 0 <= age < 0.4:
+                D.arc_glow(ctx, cx, cy, R + 6, ang - 0.2, ang + 0.2, 11, lighten(wall, 0.6), 1 - age / 0.4)
+        cols = self.palette["balls"]
+        for k, (px, py) in enumerate(pos):
+            c = cols[k % len(cols)]
+            ctx.set_source_rgba(c[0], c[1], c[2], 1.0)
+            ctx.arc(cx + float(px), cy + float(py), self.rs, 0, TAU)
+            ctx.fill()
+        D.ball(ctx, cx + x, cy + y, self.r, lighten(wall, 0.5))
+
+
+# ---------------------------------------------------------------------------
+class BrickBreak(BaseScene):
+    """A ball bounces in a box and smashes every brick; no paddle, just physics."""
+    name = "brick_break"
+
+    def simulate(self) -> bool:
+        W, H, fps = self.W, self.H, self.fps
+        big = min(W, H)
+        self.cx, self.cy = W / 2, H * 0.5
+        hw = self.hw = 0.385 * big
+        r = self.r = 0.017 * big
+        cols = int(self.p("cols", int(self.rng.integers(7, 11))))
+        rows = int(self.p("rows", int(self.rng.integers(3, 6))) + self.bias)
+        rows = max(2, min(9, rows))
+        bw = (2 * hw * 0.86) / cols
+        bh = bw * 0.42
+        top = -hw * 0.78
+        self.bw, self.bh = bw, bh
+        bricks = []
+        for rr in range(rows):
+            for cc in range(cols):
+                bx = -hw * 0.86 + cc * bw
+                bricks.append((bx + 3, top + rr * (bh + 4) + 3, bw - 6, bh - 6, rr))
+        self.bricks = bricks
+        self.rows = rows
+        alive = [True] * len(bricks)
+        self.break_t = [None] * len(bricks)
+        speed = self.p("speed", 900.0)
+        ang = -math.pi / 2 + float(self.rng.uniform(-0.5, 0.5))
+        x, y = float(self.rng.uniform(-0.2, 0.2)) * hw, hw * 0.7
+        vx, vy = speed * math.cos(ang), speed * math.sin(ang)
+        sub = 8
+        h = 1.0 / fps / sub
+        t, done, left, nb = 0.0, None, len(bricks), 0
+        while t < 70:
+            for _ in range(sub):
+                t += h
+                x += vx * h
+                y += vy * h
+                if done is not None:
+                    continue
+                hit_wall = False
+                if x - r < -hw and vx < 0:
+                    vx, hit_wall = -vx, True
+                if x + r > hw and vx > 0:
+                    vx, hit_wall = -vx, True
+                if y - r < -hw and vy < 0:
+                    vy, hit_wall = -vy, True
+                if y + r > hw and vy > 0:
+                    vy, hit_wall = -vy, True
+                if hit_wall:  # tiny random spin so the ball never locks into a loop
+                    a = math.atan2(vy, vx) + float(self.rng.uniform(-0.09, 0.09))
+                    sp = math.hypot(vx, vy)
+                    vx, vy = sp * math.cos(a), sp * math.sin(a)
+                    if abs(vy) < 0.25 * sp:
+                        vy = math.copysign(0.25 * sp, vy if vy else 1.0)
+                for k, (bx, by, w_, h_, rr) in enumerate(bricks):
+                    if not alive[k]:
+                        continue
+                    qx, qy = min(max(x, bx), bx + w_), min(max(y, by), by + h_)
+                    dx, dy = x - qx, y - qy
+                    if dx * dx + dy * dy < r * r:
+                        if abs(dx) > abs(dy):
+                            vx = abs(vx) * (1 if dx > 0 else -1)
+                        else:
+                            vy = abs(vy) * (1 if dy > 0 else -1)
+                        alive[k] = False
+                        self.break_t[k] = t
+                        left -= 1
+                        self.note(t, nb, 0.75, (bx + w_ / 2) / hw * 0.6)
+                        nb += 1
+                        vx, vy = vx * 1.006, vy * 1.006
+                        self.bursts.append({"t": t, "type": "burst", "x": self.cx + bx + w_ / 2, "y": self.cy + by + h_ / 2,
+                                            "n": 18, "speed": 320, "colors": [self._row_color(rr)]})
+                        if left == 0:
+                            done = t
+                        break
+            self.frames.append((x, y, left))
+            if done is not None and t - done >= HOLD_SECONDS:
+                break
+        if done is None:
+            return False
+        self.climax_t = done
+        self.finale_audio(done)
+        self.bursts.append({"t": done, "type": "burst", "x": self.cx + x, "y": self.cy + y, "n": 170, "speed": 900,
+                            "colors": self.palette["balls"] + [self.palette["wall"]]})
+        self.stats = {"bricks": len(bricks), "seconds": round(done, 1)}
+        self.finish()
+        return True
+
+    def _row_color(self, rr):
+        b = self.palette["balls"]
+        return lerp_c(b[0], b[1], rr / max(self.rows - 1, 1))
+
+    def hud_text(self, i, t):
+        left = self.frames[i][2]
+        return f"{left} brick{'s' if left != 1 else ''} left" if left else "CLEARED"
+
+    def final_text(self):
+        return "CLEARED!"
+
+    def draw_scene(self, ctx, i, t):
+        x, y, _ = self.frames[i]
+        cx, cy, hw = self.cx, self.cy, self.hw
+        wall = self.palette["wall"]
+        D.glow(ctx, cx, cy, hw * 1.5, wall, 0.08)
+        for w, a in ((22, 0.07), (13, 0.13), (6, 1.0)):
+            ctx.set_source_rgba(wall[0], wall[1], wall[2], a)
+            ctx.set_line_width(w)
+            ctx.rectangle(cx - hw - 3, cy - hw - 3, 2 * hw + 6, 2 * hw + 6)
+            ctx.stroke()
+        for k, (bx, by, w_, h_, rr) in enumerate(self.bricks):
+            bt = self.break_t[k]
+            a = 1.0
+            if bt is not None and t >= bt:
+                a = max(0.0, 1 - (t - bt) / 0.15)
+                if a <= 0:
+                    continue
+            c = self._row_color(rr)
+            ctx.set_source_rgba(c[0], c[1], c[2], a)
+            ctx.rectangle(cx + bx, cy + by, w_, h_)
+            ctx.fill()
+            hi = lighten(c, 0.5)
+            ctx.set_source_rgba(hi[0], hi[1], hi[2], 0.8 * a)
+            ctx.rectangle(cx + bx, cy + by, w_, h_ * 0.22)
+            ctx.fill()
+        bc = self.palette["balls"][2 % len(self.palette["balls"])]
+        for kk in range(1, 10):
+            j = max(0, i - kk * 2)
+            ctx.set_source_rgba(bc[0], bc[1], bc[2], 0.16 * (1 - kk / 10))
+            ctx.arc(cx + self.frames[j][0], cy + self.frames[j][1], max(self.r * (1 - kk / 14), 1), 0, TAU)
+            ctx.fill()
+        D.ball(ctx, cx + x, cy + y, self.r, bc)
+
+
+# ---------------------------------------------------------------------------
+class PendulumWave(BaseScene):
+    """Pendulums on one pivot, each a little faster; they drift into waves and meet again."""
+    name = "pendulum_wave"
+
+    def simulate(self) -> bool:
+        W, H, fps = self.W, self.H, self.fps
+        big = min(W, H)
+        n = self.n = int(self.p("pendulums", int(self.rng.integers(12, 19))))
+        T = self.T = float(self.p("cycle", float(self.rng.uniform(26, 44)))) * (1.0 + 0.15 * self.bias)
+        K = int(self.rng.integers(14, 22))
+        self.freqs = [(K + k) / T for k in range(n)]
+        self.px, self.py = W / 2, H * 0.5 - 0.42 * big
+        self.lengths = [big * (0.30 + 0.52 * k / max(n - 1, 1)) for k in range(n)]
+        self.amp = 0.62
+        self.colors = hsv_colors(n, 0.6, 1.0, float(self.rng.uniform(0, 1)))
+        for k, f in enumerate(self.freqs):  # a note each time a bob reaches its right-hand turning point
+            m = 1
+            while m / f <= T - 0.05:
+                tt = m / f
+                self.events.append({"t": tt, "kind": "note", "deg": min(k, self.dmax), "vel": 0.32, "pan": 0.5})
+                if m % 2 == 0:
+                    bx, by = self.bob(k, tt)
+                    self.bursts.append({"t": tt, "type": "ripple", "x": bx, "y": by, "color": self.colors[k], "r": 26})
+                m += 1
+        self.climax_t = T
+        self.finale_audio(T)
+        self.bursts.append({"t": T, "type": "burst", "x": self.px, "y": self.py + self.lengths[-1], "n": 170, "speed": 900,
+                            "colors": self.colors})
+        nfr = int((T + HOLD_SECONDS) * fps)
+        if not (8 <= T <= 90):
+            return False
+        self.frames = list(range(nfr))
+        self.stats = {"pendulums": n, "seconds": round(T, 1)}
+        self.finish()
+        return True
+
+    def bob(self, k, t):
+        th = self.amp * math.cos(TAU * self.freqs[k] * min(t, self.T))
+        L = self.lengths[k]
+        return self.px + L * math.sin(th), self.py + L * math.cos(th)
+
+    def hud_text(self, i, t):
+        left = max(0.0, self.T - t)
+        return f"in sync in {left:.0f}s" if left > 0 else "IN SYNC"
+
+    def final_text(self):
+        return "IN SYNC!"
+
+    def draw_scene(self, ctx, i, t):
+        wall = self.palette["wall"]
+        D.glow(ctx, self.px, self.py, 60, wall, 0.5)
+        pts = [self.bob(k, t) for k in range(self.n)]
+        ctx.set_line_width(2)
+        for k, (bx, by) in enumerate(pts):
+            c = self.colors[k]
+            ctx.set_source_rgba(c[0], c[1], c[2], 0.35)
+            ctx.move_to(self.px, self.py)
+            ctx.line_to(bx, by)
+            ctx.stroke()
+        ctx.set_source_rgba(wall[0], wall[1], wall[2], 0.25)
+        ctx.set_line_width(3)
+        ctx.move_to(*pts[0])
+        for q in pts[1:]:
+            ctx.line_to(*q)
+        ctx.stroke()
+        rb = min(self.W, self.H) * 0.018
+        for k, (bx, by) in enumerate(pts):
+            D.ball(ctx, bx, by, rb, self.colors[k], glow_alpha=0.3)
+        D.ball(ctx, self.px, self.py, rb * 0.7, wall)
+
+
+# ---------------------------------------------------------------------------
+class Plinko(BaseScene):
+    """Balls drop through a triangle of pegs and stack up in bins (a live bell curve)."""
+    name = "plinko"
+
+    def simulate(self) -> bool:
+        W, H, fps = self.W, self.H, self.fps
+        big = min(W, H)
+        self.cx, self.cy = W / 2, H * 0.5
+        rows = self.rows = int(self.p("rows", 11))
+        dx = self.dx = 0.064 * big
+        dy = self.dy = 0.044 * big
+        y0 = self.y0 = -0.42 * big
+        self.pr = pr = 0.0075 * big
+        r = self.r = 0.0105 * big
+        self.pegs = []  # (x, y)
+        self.row_start = []
+        for i in range(rows):
+            self.row_start.append(len(self.pegs))
+            cnt = i + 3
+            for j in range(cnt):
+                self.pegs.append(((j - (cnt - 1) / 2) * dx, y0 + i * dy))
+        last_y = y0 + (rows - 1) * dy
+        nb = self.nbins = rows + 1
+        self.bin_x0 = -nb / 2 * dx
+        self.floor = 0.37 * big
+        self.bin_top = last_y + dy * 0.6
+        M = int(self.p("balls", int(self.rng.integers(40, 70))) * (1.0 + 0.2 * self.bias))
+        M = self.M = max(15, M)
+        interval = self.p("interval", 0.42)
+        g, e = 1500.0, 0.3
+        balls = []  # [x, y, vx, vy, bin or -1, idx]
+        counts = [0] * nb
+        self.settled = []  # (t, bin, slot, idx)
+        self.peg_hits = []
+        sub = 8
+        h = 1.0 / fps / sub
+        t, spawned, landed, done, last_note = 0.0, 0, 0, None, -1.0
+        while t < 80:
+            for _ in range(sub):
+                t += h
+                if spawned < M and t >= spawned * interval:
+                    balls.append([float(self.rng.uniform(-2, 2)), y0 - dy * 1.4, 0.0, 0.0, -1, spawned])
+                    spawned += 1
+                keep = []
+                for b in balls:
+                    b[3] += g * h
+                    b[0] += b[2] * h
+                    b[1] += b[3] * h
+                    if b[4] < 0:
+                        row = int(round((b[1] - y0) / dy))
+                        for ri in (row - 1, row, row + 1):
+                            if 0 <= ri < rows:
+                                s0 = self.row_start[ri]
+                                cnt = ri + 3
+                                j = int(round(b[0] / dx + (cnt - 1) / 2))
+                                for jj in (j - 1, j, j + 1):
+                                    if 0 <= jj < cnt:
+                                        px_, py_ = self.pegs[s0 + jj]
+                                        ddx, ddy = b[0] - px_, b[1] - py_
+                                        d = math.hypot(ddx, ddy)
+                                        if 1e-6 < d < r + pr:
+                                            nx, ny = ddx / d, ddy / d
+                                            vn = b[2] * nx + b[3] * ny
+                                            if vn < 0:
+                                                b[2] -= (1 + e) * vn * nx
+                                                b[3] -= (1 + e) * vn * ny
+                                                b[2] *= 0.6  # keep each hit to roughly one column left or right
+                                                if abs(b[2]) < 40:
+                                                    b[2] += float(self.rng.choice([-1, 1])) * float(self.rng.uniform(40, 90))
+                                                self.peg_hits.append((t, s0 + jj))
+                                                if t - last_note > 0.07 and -vn > 120:
+                                                    self.note(t, ri, 0.25 + min(0.4, -vn / 2500), px_ / (dx * rows) )
+                                                    last_note = t
+                                            b[0], b[1] = px_ + nx * (r + pr), py_ + ny * (r + pr)
+                        ri = max(0, min(rows - 1, row))
+                        lim = (ri + 2) / 2 * dx + dx * 0.5 - r  # stay inside the triangle
+                        if abs(b[0]) > lim:
+                            b[0] = math.copysign(lim, b[0])
+                            b[2] = -0.5 * b[2]
+                        if b[1] > self.bin_top:
+                            b[4] = max(0, min(nb - 1, int((b[0] - self.bin_x0) // dx)))
+                    if b[4] >= 0:
+                        bi = b[4]
+                        lo_x, hi_x = self.bin_x0 + bi * dx + r, self.bin_x0 + (bi + 1) * dx - r
+                        b[0] = min(max(b[0], lo_x), hi_x)
+                        b[2] *= 0.9
+                        slot = counts[bi]
+                        per = max(1, int(dx // (2 * r)))
+                        ty = self.floor - r - (slot // per) * 2 * r
+                        if b[1] >= ty:
+                            counts[bi] += 1
+                            landed += 1
+                            self.settled.append((t, bi, slot, b[5]))
+                            self.events.append({"t": t, "kind": "note", "deg": min(bi, self.dmax), "vel": 0.45,
+                                                "pan": (bi / (nb - 1) - 0.5)})
+                            self.bursts.append({"t": t, "type": "ripple", "x": self.cx + b[0], "y": self.cy + ty,
+                                                "color": self.palette["wall"], "r": 22})
+                            if landed == M:
+                                done = t
+                            continue
+                    keep.append(b)
+                balls = keep
+            self.frames.append((tuple((b[0], b[1], b[5]) for b in balls), landed))
+            if done is not None and t - done >= HOLD_SECONDS:
+                break
+        if done is None:
+            return False
+        self.climax_t = done
+        self.finale_audio(done)
+        best = max(range(nb), key=lambda k: counts[k])
+        self.bursts.append({"t": done, "type": "burst", "x": self.cx + self.bin_x0 + (best + 0.5) * dx,
+                            "y": self.cy + self.floor - 60, "n": 150, "speed": 800,
+                            "colors": self.palette["balls"] + [self.palette["wall"]]})
+        self.per = max(1, int(dx // (2 * r)))
+        self.stats = {"balls": M, "rows": rows}
+        self.finish()
+        return True
+
+    def hud_text(self, i, t):
+        return f"{self.frames[i][1]} / {self.M} landed"
+
+    def final_text(self):
+        return "ALL IN!"
+
+    def draw_scene(self, ctx, i, t):
+        falling, landed = self.frames[i]
+        cx, cy, dx, r = self.cx, self.cy, self.dx, self.r
+        wall = self.palette["wall"]
+        cols = self.palette["balls"]
+        lit = {}
+        import bisect
+        k0 = bisect.bisect_left(self.peg_hits, (t - 0.25, -1))
+        for ht, pk in self.peg_hits[k0:]:
+            if ht > t:
+                break
+            lit[pk] = max(lit.get(pk, 0.0), 1 - (t - ht) / 0.25)
+        for k, (px_, py_) in enumerate(self.pegs):
+            f = lit.get(k, 0.0)
+            c = lighten(wall, 0.6 * f)
+            ctx.set_source_rgba(c[0], c[1], c[2], 0.75 + 0.25 * f)
+            ctx.arc(cx + px_, cy + py_, self.pr * (1 + 0.5 * f), 0, TAU)
+            ctx.fill()
+        ctx.set_source_rgba(wall[0], wall[1], wall[2], 0.55)
+        ctx.set_line_width(3)
+        for b in range(self.nbins + 1):
+            bx = cx + self.bin_x0 + b * dx
+            ctx.move_to(bx, cy + self.bin_top)
+            ctx.line_to(bx, cy + self.floor)
+        ctx.move_to(cx + self.bin_x0, cy + self.floor)
+        ctx.line_to(cx + self.bin_x0 + self.nbins * dx, cy + self.floor)
+        ctx.stroke()
+        for st, bi, slot, idx in self.settled[:landed]:
+            c = cols[idx % len(cols)]
+            x = cx + self.bin_x0 + bi * dx + r + (slot % self.per) * 2 * r + (dx - self.per * 2 * r) / 2
+            y = cy + self.floor - r - (slot // self.per) * 2 * r
+            ctx.set_source_rgba(c[0], c[1], c[2], 1.0)
+            ctx.arc(x, y, r * 0.92, 0, TAU)
+            ctx.fill()
+        for x, y, idx in falling:
+            D.ball(ctx, cx + x, cy + y, r, cols[idx % len(cols)], glow_alpha=0.3)
+
+
+SCENES = {c.name: c for c in (GrowBall, RingEscape, BattleRoyale, BallMultiply, BrickBreak, PendulumWave, Plinko)}

@@ -33,6 +33,8 @@ def main(argv=None) -> int:
     r.add_argument("--root", default="D")
     r.add_argument("--hook", default="Will it fit?")
     r.add_argument("--preview", action="store_true", help="low-res 30fps draft")
+    r.add_argument("--mode", choices=["single", "random", "all"], default="single",
+                   help="scenes in the video: only --scene, random scenes, or all scenes one by one")
     r.add_argument("--single", action="store_true", help="one round only (quick look), not the full 12-15 min video")
     r.add_argument("--out", default="out/test.mp4")
 
@@ -53,7 +55,7 @@ def main(argv=None) -> int:
 
     if a.cmd == "render":
         spec = {"id": "manual", "scene": a.scene, "seed": a.seed, "palette": a.palette, "scale": a.scale,
-                "root": a.root, "hook": a.hook}
+                "root": a.root, "hook": a.hook, "scene_mode": a.mode}
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         render_spec(spec, cfg, a.out, preview=a.preview, single=a.single)
     elif a.cmd == "run-next":

@@ -78,7 +78,7 @@ def run_next(root: Path, count: int | None = None, dry_run: bool = False, mode: 
             if dry_run:
                 results.append({"id": spec["id"], "publish_at": slot_iso, "title": meta["title"], "dry_run": True})
                 continue
-            rec = {"id": spec["id"], "scene": spec["scene"], "palette": spec["palette"], "root": spec["root"],
+            rec = {"id": spec["id"], "scene": spec["scene"], "scene_mode": spec.get("scene_mode", "single"), "palette": spec["palette"], "root": spec["root"],
                    "scale": spec["scale"], "hook": spec.get("hook", ""), "title": meta["title"],
                    "publish_at": slot_iso, "rendered_at": to_iso(datetime.now(timezone.utc)),
                    "stats": {k: v for k, v in info["stats"].items() if k != "chapters"},

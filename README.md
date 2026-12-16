@@ -18,7 +18,7 @@ queue/queue.json  --(daily.yml, cron)-->  sims/ renders MP4  --> YouTube (privat
 
 | Path | What it does |
 |---|---|
-| `sims/scenes.py` | 3 scene types: `grow_ball`, `ring_escape`, `battle_royale`. Pure-Python physics (deterministic, seeded). |
+| `sims/scenes.py` | 7 scene types: `grow_ball`, `ring_escape`, `battle_royale`, `ball_multiply`, `brick_break`, `pendulum_wave`, `plinko`. Pure-Python physics (deterministic, seeded). 12 palettes in `sims/theory.py`. |
 | `sims/audio.py` | Every collision becomes a bell note in the key/scale of that video. No samples, no licensed music. |
 | `sims/render.py` | Simulates rounds of the scene (new seed each, 20-60 s per round) until the video is 12-15 min (`target_minutes`), then draws with cairo and pipes to ffmpeg (1920x1080, 30 fps, loudness-normalised to -14 LUFS). Remove `target_minutes` and set `"format": "short"` to go back to single-round Shorts. |
 | `sims/schedule.py` | DST-safe slots in `America/New_York` (default 17:00). |
@@ -60,6 +60,9 @@ and *Actions: read & write*. It is stored only in your browser. Queue edits are 
 ## Daily routine (2 minutes)
 
 * Look at the **Queue** tab: write a fresh *hook* line for the next 2-3 videos (this is your creative input).
+* Each queued video has a **Scenes in this video** choice: *Only this scene* (default), *Random scenes*
+  (a different scene every round, never the same twice in a row) or *All scenes one by one* (cycles through
+  every enabled scene, starting with the one picked in *First scene*).
 * Open YouTube Studio -> Content -> Scheduled: scan the next video, delete it if you dislike it.
 * Look at **Analytics -> Audience** once a week and adjust `slots` in Settings.
 

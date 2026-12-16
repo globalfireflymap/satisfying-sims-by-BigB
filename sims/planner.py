@@ -27,6 +27,10 @@ HOOKS = {
         "Only one ball survives", "Pick your winner", "Who is the last ball standing?",
         "Every hit costs HP", "The arena keeps shrinking", "Bet on a number",
     ],
+    "ball_multiply": ["Every bounce adds a ball", "How many balls at the end?", "1 ball becomes many"],
+    "brick_break": ["No paddle needed", "Which brick goes last?", "Watch it clear the wall"],
+    "pendulum_wave": ["Wait for them to line up", "Watch the waves form", "They all meet again"],
+    "plinko": ["Where will it land?", "Watch the bell curve grow", "Pick a bin"],
 }
 
 
@@ -61,6 +65,7 @@ def plan(queue_items: list, history: list, cfg: dict, n: int = 7, seed: int | No
             "hook": rng.choice(hooks),
             "title": "",
             "params": {},
+            "scene_mode": "single",
             "status": "queued",
             "notes": "",
         })

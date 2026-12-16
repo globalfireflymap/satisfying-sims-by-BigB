@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import random
 import subprocess
 import tempfile
 import time
@@ -51,10 +52,18 @@ def plan_rounds(spec: dict, cfg: dict, fps: int, fmt: str | None = None, verbose
     rounds: list = []
     total, k, misses = 0.0, 0, 0
     base_seed = int(spec.get("seed", 1))
+    order = scene_order(cfg, spec["scene"])
+    mode = spec.get("scene_mode", "single")
+    pick = random.Random(base_seed)
     while total < lo:
         if k > 400 or misses > 20:
             raise RuntimeError(f"Could not fill {lo/60:.0f}-{hi/60:.0f} min with {spec['scene']} rounds")
         sub = dict(spec, seed=base_seed + 104729 * k)
+        if mode == "all":        # every scene, one after another, starting with the chosen one
+            sub["scene"] = order[len(rounds) % len(order)]
+        elif mode == "random":   # a random scene each round (never the same twice in a row)
+            prev = rounds[-1].spec["scene"] if rounds else None
+            sub["scene"] = spec["scene"] if not rounds else pick.choice([s for s in order if s != prev] or order)
         if rounds:
             sub["hook"] = ""  # hook line only on the opening round
         k += 1
@@ -72,15 +81,26 @@ def plan_rounds(spec: dict, cfg: dict, fps: int, fmt: str | None = None, verbose
     return rounds
 
 
+def scene_order(cfg: dict, first: str) -> list:
+    order = [s for s in (cfg.get("enabled_scenes") or list(SCENES)) if s in SCENES] or list(SCENES)
+    if first in order:
+        i = order.index(first)
+        order = order[i:] + order[:i]
+    else:
+        order = [first] + order
+    return order
+
+
 def _round_stats(rounds: list) -> dict:
     if len(rounds) == 1 and not hasattr(rounds[0], "start_t"):
         return dict(rounds[0].stats)
     stats: dict = {"rounds": len(rounds), "minutes": int(round(sum(r.duration for r in rounds) / 60))}
-    for key in ("bounces", "rings", "balls"):
+    stats["scene_count"] = len({r.spec["scene"] for r in rounds})
+    for key in ("bounces", "rings", "balls", "bricks", "pendulums"):
         vals = [r.stats[key] for r in rounds if key in r.stats]
         if vals:
             stats[key] = int(sum(vals))
-    stats["chapters"] = [round(r.start_t, 2) for r in rounds]
+    stats["chapters"] = [[round(r.start_t, 2), r.spec["scene"]] for r in rounds]
     return stats
 
 
