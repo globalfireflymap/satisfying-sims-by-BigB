@@ -17,5 +17,5 @@
   "made_for_kids": false,
   "contains_synthetic_media": false,
   "privacy_if_immediate": "public",
-  "enabled_scenes": ["grow_ball", "ring_escape", "battle_royale", "ball_multiply", "brick_break", "pendulum_wave", "plinko", "string_art", "polyrhythm", "polygon_countdown", "dot_eater"]
+  "enabled_scenes": ["grow_ball", "ring_escape", "battle_royale", "ball_multiply", "brick_break", "pendulum_wave", "plinko", "string_art", "polyrhythm", "polygon_countdown", "dot_eater", "laser_star", "lissajous", "paint_fill", "escape_split"]
 }

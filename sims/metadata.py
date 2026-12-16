@@ -30,6 +30,10 @@ TITLES = {
     "polyrhythm": ["{lanes} Balls, One Perfect Landing", "Watch This Polyrhythm Line Up"],
     "polygon_countdown": ["{sides} Sides To Zero", "Every Few Bounces It Loses A Side"],
     "dot_eater": ["A Hungry Ball Eats {dots} Dots", "It Grows With Every Dot"],
+    "laser_star": ["A Laser Draws A {points}-Point Star", "{points} Reflections, One Star"],
+    "lissajous": ["A {ratio} Lissajous Curve Draws Itself", "Watch Math Draw Itself"],
+    "paint_fill": ["Bouncing Balls Paint {cells} Squares", "Paint Every Square"],
+    "escape_split": ["Every Escape Releases Two More Balls", "{escapes} Escapes Through One Gap"],
     "battle_royale": [
         "{balls} Balls, Only One Survives",
         "Last Ball Standing: {balls}-Ball Battle Royale",
@@ -88,6 +92,22 @@ TITLES_LONG = {
         "A Hungry Ball Eats {dots} Dots | {minutes} Min Satisfying Simulation",
         "It Grows With Every Dot x{rounds} ({minutes} Minutes Of Relaxing Sounds)",
     ],
+    "laser_star": [
+        "A Laser Bounces Around A Circle And Draws A Star x{rounds} | {minutes} Min",
+        "{points} Reflections, One Perfect Star ({minutes} Minutes Of Satisfying Light)",
+    ],
+    "lissajous": [
+        "{rounds} Lissajous Curves Draw Themselves | {minutes} Min Relaxing ASMR",
+        "Watch Math Draw Itself: {rounds} Lissajous Figures ({minutes} Minutes)",
+    ],
+    "paint_fill": [
+        "Bouncing Balls Paint {cells} Squares | {minutes} Min Satisfying",
+        "Paint Every Square x{rounds} ({minutes} Minutes Of Oddly Satisfying Color)",
+    ],
+    "escape_split": [
+        "Every Ball That Escapes Releases Two More | {minutes} Min Satisfying",
+        "{escapes} Escapes Through One Spinning Gap ({minutes} Minutes Of Chaos)",
+    ],
     "mix": [
         "{rounds} Satisfying Simulations In One Video | {minutes} Min Compilation",
         "{scene_count} Kinds Of Oddly Satisfying Physics, {rounds} Rounds | {minutes} Min",
@@ -116,6 +136,10 @@ LEADS = {
     "polyrhythm": ["Balls bounce in lanes at slightly different speeds. The rhythm drifts apart, then they all land together."],
     "polygon_countdown": ["A ball bounces inside a spinning shape. Every few bounces the shape loses a side, until the triangle shatters."],
     "dot_eater": ["A hungry ball hunts every dot in the circle and grows with each one it eats."],
+    "laser_star": ["A laser bounces around a circle. Every reflection adds a line, until the path closes into a star."],
+    "lissajous": ["A glowing pen draws a Lissajous curve, two simple waves at different speeds, until the loop closes."],
+    "paint_fill": ["Coloured balls bounce around a grid and paint every square they touch until nothing is left bare."],
+    "escape_split": ["Balls bounce inside a ring with a spinning gap. Every ball that gets out releases two more."],
     "mix": ["A long mix of different satisfying physics simulations, one round after another."],
 }
 
@@ -126,7 +150,8 @@ SCENE_LABEL = {
     "grow_ball": "Growing Ball", "ring_escape": "Ring Escape", "battle_royale": "Battle Royale",
     "ball_multiply": "Ball Multiply", "brick_break": "Brick Break", "pendulum_wave": "Pendulum Wave",
     "plinko": "Plinko", "string_art": "String Art", "polyrhythm": "Polyrhythm",
-    "polygon_countdown": "Polygon Countdown", "dot_eater": "Dot Eater",
+    "polygon_countdown": "Polygon Countdown", "dot_eater": "Dot Eater", "laser_star": "Laser Star",
+    "lissajous": "Lissajous", "paint_fill": "Paint Fill", "escape_split": "Escape Split",
 }
 
 SCALE_LABEL = {

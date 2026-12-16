@@ -67,8 +67,8 @@ class PlannerTests(unittest.TestCase):
 
 class SimTests(unittest.TestCase):
     def test_every_scene_lands_in_duration_window(self):
-        self.assertEqual(len(SCENES), 11)
-        self.assertEqual(len(PALETTES), 18)
+        self.assertEqual(len(SCENES), 15)
+        self.assertEqual(len(PALETTES), 24)
         for scene in SCENES:
             for seed in (11, 12, 13):
                 spec = {"scene": scene, "seed": seed, "palette": "neon", "scale": "major", "root": "C"}

@@ -35,6 +35,10 @@ HOOKS = {
     "polyrhythm": ["Wait for them to land together", "Listen to the rhythm", "They all meet again"],
     "polygon_countdown": ["It loses a side every few bounces", "Watch it shatter", "Count the sides"],
     "dot_eater": ["It grows with every dot", "Which dot is last?", "Feed the ball"],
+    "laser_star": ["Watch the star appear", "Count the reflections", "Wait for the last line"],
+    "lissajous": ["Math drawing itself", "Watch the loop close", "Guess the shape"],
+    "paint_fill": ["Which colour wins?", "Paint every square", "Watch the last square"],
+    "escape_split": ["Every escape makes two more", "Find the gap", "It gets crazy fast"],
 }
 
 

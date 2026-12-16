@@ -63,8 +63,8 @@
 
 <script>
 "use strict";
-const SCENES = ["grow_ball", "ring_escape", "battle_royale", "ball_multiply", "brick_break", "pendulum_wave", "plinko", "string_art", "polyrhythm", "polygon_countdown", "dot_eater"];
-const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono", "forest", "lava", "aurora", "pastel", "cyber", "gold", "midnight", "coral", "lime", "berry", "ice", "retro"];
+const SCENES = ["grow_ball", "ring_escape", "battle_royale", "ball_multiply", "brick_break", "pendulum_wave", "plinko", "string_art", "polyrhythm", "polygon_countdown", "dot_eater", "laser_star", "lissajous", "paint_fill", "escape_split"];
+const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono", "forest", "lava", "aurora", "pastel", "cyber", "gold", "midnight", "coral", "lime", "berry", "ice", "retro", "sakura", "mocha", "toxic", "royal", "peach", "storm"];
 const MODES = [["single", "Only this scene"], ["random", "Random scenes"], ["all", "All scenes one by one"]];
 const ROOTS = ["C", "D", "E", "F", "G", "A", "Bb"];
 const SCALES = ["pentatonic_major", "pentatonic_minor", "major", "dorian", "lydian"];
@@ -80,7 +80,11 @@ const HOOKS = {
   string_art: ["Every bounce ties a string", "Watch the art appear", "Wait for the last string"],
   polyrhythm: ["Wait for them to land together", "Listen to the rhythm", "They all meet again"],
   polygon_countdown: ["It loses a side every few bounces", "Watch it shatter", "Count the sides"],
-  dot_eater: ["It grows with every dot", "Which dot is last?", "Feed the ball"]
+  dot_eater: ["It grows with every dot", "Which dot is last?", "Feed the ball"],
+  laser_star: ["Watch the star appear", "Count the reflections", "Wait for the last line"],
+  lissajous: ["Math drawing itself", "Watch the loop close", "Guess the shape"],
+  paint_fill: ["Which colour wins?", "Paint every square", "Watch the last square"],
+  escape_split: ["Every escape makes two more", "Find the gap", "It gets crazy fast"]
 };
 
 const S = { repo: "", branch: "main", token: "", tab: "queue", queue: null, qSha: null, config: null, cSha: null,
@@ -244,14 +248,25 @@ function viewQueue() {
     const editable = it.status === "queued" || it.status === "failed";
     const set = (k, parse) => e => { it[k] = parse ? parse(e.target.value) : e.target.value; mark(); };
     const f = (label, el) => h("label", {}, label, el);
-    const own = it.status === "queued" && it.publish_at ? new Date(it.publish_at) : null;
-    const when = own || (it.status === "queued" && slots[qi] ? slots[qi++] : null);
-    const ownBad = own && (isNaN(own) || own.getTime() < minLead);
+    const autoSlot = it.status === "queued" && !it.publish_at && slots[qi] ? slots[qi++] : null;
+    const when = it.status === "queued" && it.publish_at ? new Date(it.publish_at) : autoSlot;
+    const whenLine = h("span", { class: "when" });
+    let unsaved = false;
+    const paintWhen = () => {  // the yellow line: redrawn live while the date/time picker changes
+      if (it.status !== "queued") { whenLine.textContent = ""; return; }
+      const own = it.publish_at ? new Date(it.publish_at) : null;
+      const bad = own && (isNaN(own) || own.getTime() < minLead);
+      const tail = unsaved ? "   (not saved yet - press Save queue to GitHub)" : "";
+      if (bad) { whenLine.className = "when bad"; whenLine.textContent = "picked time is in the past or less than " + (S.config.min_lead_minutes ?? 60) + " min away - the next automatic slot will be used" + tail; return; }
+      const dt = own || autoSlot;
+      whenLine.className = "when";
+      whenLine.textContent = dt ? (own ? "publishes (your pick) " : "publishes (auto) ") + fmtZ(dt, tz) + "  |  your time: " + fmtLocal(dt) + tail : "";
+    };
+    paintWhen();
     return h("div", { class: "card" + (editable ? "" : " off") },
       h("div", { class: "row" },
         h("span", { class: "mute small" }, "#" + (idx + 1)), h("b", {}, it.id), h("span", { class: "chip " + it.status }, it.status),
-        when && !ownBad ? h("span", { class: "when" }, (own ? "publishes (your pick) " : "publishes ") + fmtZ(when, tz) + "  |  your time: " + fmtLocal(when)) : null,
-        ownBad ? h("span", { class: "when bad" }, "picked time is in the past or too soon - the next automatic slot will be used") : null,
+        whenLine,
         h("span", { class: "grow" }),
         h("button", { disabled: idx === 0, onclick: () => { [S.queue.items[idx - 1], S.queue.items[idx]] = [S.queue.items[idx], S.queue.items[idx - 1]]; S.dirty = true; render(); } }, "Up"),
         h("button", { disabled: idx === S.queue.items.length - 1, onclick: () => { [S.queue.items[idx + 1], S.queue.items[idx]] = [S.queue.items[idx], S.queue.items[idx + 1]]; S.dirty = true; render(); } }, "Down"),
@@ -264,10 +279,10 @@ function viewQueue() {
         f("Seed", h("input", { type: "number", disabled: !editable, value: it.seed, onchange: set("seed", Number) })),
         f("Publish time (" + tz.split("/").pop().replace(/_/g, " ") + ")", h("span", { class: "row", style: "flex-wrap:nowrap;gap:4px" },
           h("input", { type: "datetime-local", disabled: !editable, style: "min-width:0;flex:1",
-                       value: it.publish_at ? isoToZonedInput(it.publish_at, tz) : (when ? isoToZonedInput(when.toISOString(), tz) : ""),
-                       title: "Leave as is for the automatic slot, or pick your own date and time",
-                       onchange: e => { const v = zonedInputToIso(e.target.value, tz); if (v) it.publish_at = v; else delete it.publish_at; S.dirty = true; render(); } }),
-          it.publish_at && editable ? h("button", { title: "Back to the automatic slot", onclick: () => { delete it.publish_at; S.dirty = true; render(); } }, "Auto") : null)),
+                       value: when && !isNaN(when) ? isoToZonedInput(when.toISOString(), tz) : "",
+                       title: "Leave as is for the automatic slot, or pick your own date and time, then Save queue",
+                       oninput: e => { const v = zonedInputToIso(e.target.value, tz); if (v) it.publish_at = v; else delete it.publish_at; unsaved = true; mark(); paintWhen(); } }),
+          editable ? h("button", { title: "Back to the automatic slot", onclick: () => { delete it.publish_at; S.dirty = true; render(); } }, "Auto") : null)),
         f("Status", h("select", { onchange: set("status") }, opt(["queued", "scheduled", "rendered", "failed"], it.status)))),
       h("div", { class: "modes", role: "radiogroup", "aria-label": "Scenes in this video" },
         h("span", { class: "mute small" }, "Scenes in this video:"),

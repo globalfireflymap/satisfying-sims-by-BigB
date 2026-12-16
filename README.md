@@ -18,7 +18,7 @@ queue/queue.json  --(daily.yml, cron)-->  sims/ renders MP4  --> YouTube (privat
 
 | Path | What it does |
 |---|---|
-| `sims/scenes.py` | 11 scene types: `grow_ball`, `ring_escape`, `battle_royale`, `ball_multiply`, `brick_break`, `pendulum_wave`, `plinko`, `string_art`, `polyrhythm`, `polygon_countdown`, `dot_eater`. Pure-Python physics (deterministic, seeded). 18 palettes in `sims/theory.py`. |
+| `sims/scenes.py` | 15 scene types: `grow_ball`, `ring_escape`, `battle_royale`, `ball_multiply`, `brick_break`, `pendulum_wave`, `plinko`, `string_art`, `polyrhythm`, `polygon_countdown`, `dot_eater`, `laser_star`, `lissajous`, `paint_fill`, `escape_split`. Pure-Python physics (deterministic, seeded). 24 palettes in `sims/theory.py`. |
 | `sims/audio.py` | Every collision becomes a bell note in the key/scale of that video. No samples, no licensed music. |
 | `sims/render.py` | Simulates rounds of the scene (new seed each, 20-60 s per round) until the video is 12-15 min (`target_minutes`), then draws with cairo and pipes to ffmpeg (1920x1080, 30 fps, loudness-normalised to -14 LUFS). Remove `target_minutes` and set `"format": "short"` to go back to single-round Shorts. |
 | `sims/schedule.py` | DST-safe slots in `America/New_York` (default 17:00). |
@@ -64,7 +64,9 @@ and *Actions: read & write*. It is stored only in your browser. Queue edits are 
   (a different scene every round, never the same twice in a row) or *All scenes one by one* (cycles through
   every enabled scene, starting with the one picked in *First scene*).
 * **Publish time** on each queued video: leave it empty for the next automatic slot, or pick a date and time
-  (in the audience timezone from Settings) to schedule that video for exactly then. Remember to *Save queue*.
+  (in the audience timezone from Settings) to schedule that video for exactly then. The yellow line updates as you
+  pick. Press **Save queue to GitHub**: that commit is all it takes, the next daily run uses the new time by itself
+  (no extra button). Videos already uploaded (status *scheduled*) must be re-timed in YouTube Studio instead.
 * Open YouTube Studio -> Content -> Scheduled: scan the next video, delete it if you dislike it.
 * Look at **Analytics -> Audience** once a week and adjust `slots` in Settings.
 
