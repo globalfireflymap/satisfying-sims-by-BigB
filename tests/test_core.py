@@ -129,5 +129,31 @@ class LongFormTests(unittest.TestCase):
         self.assertIn("13", m["title"])
 
 
+class RunOverrideTests(unittest.TestCase):
+    def test_scene_mode_override_reaches_renderer(self):
+        import shutil
+        import tempfile
+        from unittest import mock
+        from sims import pipeline
+        root = Path(tempfile.mkdtemp())
+        try:
+            shutil.copy(Path(__file__).resolve().parent.parent / "config.json", root / "config.json")
+            item = {"id": "t1", "scene": "plinko", "seed": 1, "palette": "neon", "scale": "major", "root": "C",
+                    "hook": "", "scene_mode": "single", "status": "queued"}
+            pipeline.save_json(root / "queue" / "queue.json", {"version": 1, "items": [item]})
+            seen = []
+
+            def fake_render(spec, cfg, out, **kw):
+                seen.append(spec.get("scene_mode"))
+                return {"stats": {"balls": 40, "rows": 11}, "duration": 750.0}
+
+            with mock.patch.object(pipeline, "render_spec", fake_render):
+                pipeline.run_next(root, count=1, dry_run=True, log=lambda *_: None, scene_mode="random")
+                pipeline.run_next(root, count=1, dry_run=True, log=lambda *_: None)
+            self.assertEqual(seen, ["random", "single"])  # override only when chosen; dry run saves nothing
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

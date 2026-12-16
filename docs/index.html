@@ -334,13 +334,21 @@ function viewSettings() {
 function viewRuns() {
   const cnt = h("input", { type: "number", min: 1, max: 7, placeholder: "auto", style: "width:90px" });
   const dry = h("input", { type: "checkbox" });
+  const RUN_MODES = [["use each video's queue setting", "Each video's queue setting"], ["only one scene", "Only one scene"],
+                     ["random scenes", "Random scenes"], ["all scenes one by one", "All scenes one by one"]];
+  const runMode = h("div", { class: "modes", role: "radiogroup", "aria-label": "Scenes in each video" },
+    h("span", { class: "mute small" }, "Scenes in each video:"),
+    RUN_MODES.map(([val, label], i) => h("label", { class: "radio" },
+      h("input", { type: "radio", name: "runmode", value: val, checked: i === 0 }), label)));
   const sc = h("select", {}, opt(SCENES, "grow_ball")), pal = h("select", {}, opt(PALETTES, "neon")), seed = h("input", { type: "number", value: 7, style: "width:90px" }), hook = h("input", { value: "Will it fit?" });
   const runs = (S.runs || []).map(r => { const st = r.status === "completed" ? r.conclusion : (r.status === "queued" ? "queued_run" : r.status);
     return h("tr", {}, h("td", {}, r.name), h("td", {}, h("span", { class: "chip " + st }, st)), h("td", {}, fmtLocal(new Date(r.created_at))), h("td", {}, h("a", { href: r.html_url, target: "_blank", rel: "noopener" }, "logs"))); });
   return [
     h("div", { class: "card" }, h("b", {}, "Run the daily job now"),
       h("div", { class: "row", style: "margin-top:8px" }, "How many:", cnt, h("label", { class: "row" }, dry, "dry run (draft only, no upload)"),
-        h("button", { class: "primary", onclick: () => dispatch("daily.yml", { count: cnt.value || "", dry_run: String(dry.checked) }) }, "Run now"))),
+        h("button", { class: "primary", onclick: () => dispatch("daily.yml", { count: cnt.value || "", dry_run: String(dry.checked),
+          scene_mode: (runMode.querySelector("input:checked") || {}).value || RUN_MODES[0][0] }) }, "Run now")),
+      runMode),
     h("div", { class: "card" }, h("b", {}, "Render a low-res preview to check an idea"),
       h("div", { class: "row", style: "margin-top:8px" }, sc, pal, "seed", seed, hook,
         h("button", { onclick: () => dispatch("preview.yml", { scene: sc.value, palette: pal.value, seed: String(seed.value), hook: hook.value }) }, "Render preview"),

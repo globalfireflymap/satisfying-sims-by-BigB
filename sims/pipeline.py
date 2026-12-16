@@ -35,7 +35,8 @@ def _summary(lines: list[str]) -> None:
 
 
 def run_next(root: Path, count: int | None = None, dry_run: bool = False, mode: str | None = None,
-             preview: bool = False, now: datetime | None = None, log=print) -> list[dict]:
+             preview: bool = False, now: datetime | None = None, log=print,
+             scene_mode: str | None = None) -> list[dict]:
     cfg = load_json(root / "config.json", {})
     q_path, h_path = root / "queue" / "queue.json", root / "state" / "history.json"
     queue = load_json(q_path, {"version": 1, "items": []})
@@ -66,13 +67,15 @@ def run_next(root: Path, count: int | None = None, dry_run: bool = False, mode: 
                 save_json(q_path, queue)
             todo = new
         spec = todo[0]
+        if scene_mode:  # chosen on the "Run workflow" form; saved back so the queue shows what was made
+            spec["scene_mode"] = scene_mode
         taken = [v["publish_at"] for v in hist["videos"] if v.get("publish_at")] + [r["publish_at"] for r in results]
         # times picked by hand for other queued videos are reserved too
         taken += [i["publish_at"] for i in queue["items"]
                   if i is not spec and i.get("status") == "queued" and i.get("publish_at")]
         slot = pick_slot(cfg, now, taken, spec.get("publish_at"), log=log)
         slot_iso = to_iso(slot)
-        log(f"-> {spec['id']} ({spec['scene']}) will publish at {slot_iso}")
+        log(f"-> {spec['id']} ({spec['scene']}, scenes: {spec.get('scene_mode', 'single')}) will publish at {slot_iso}")
         out_path = out_dir / f"{spec['id']}.mp4"
         try:
             info = render_spec(spec, cfg, str(out_path), preview=preview or dry_run, verbose=True)

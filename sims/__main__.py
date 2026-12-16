@@ -43,6 +43,8 @@ def main(argv=None) -> int:
     n.add_argument("--dry-run", action="store_true")
     n.add_argument("--preview", action="store_true")
     n.add_argument("--mode", choices=["api", "artifact"], default=None)
+    n.add_argument("--scene-mode", choices=["single", "random", "all"], default=None,
+                   help="override the queue's scene mode for the videos made in this run")
 
     p = sub.add_parser("plan", help="auto-plan queue items")
     p.add_argument("--days", type=int, default=14)
@@ -59,7 +61,7 @@ def main(argv=None) -> int:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         render_spec(spec, cfg, a.out, preview=a.preview, single=a.single)
     elif a.cmd == "run-next":
-        run_next(ROOT, count=a.count, dry_run=a.dry_run, mode=a.mode, preview=a.preview)
+        run_next(ROOT, count=a.count, dry_run=a.dry_run, mode=a.mode, preview=a.preview, scene_mode=a.scene_mode)
     elif a.cmd == "plan":
         q = load_json(ROOT / "queue" / "queue.json", {"version": 1, "items": []})
         h = load_json(ROOT / "state" / "history.json", {"videos": []})

@@ -19,6 +19,15 @@ on:
         description: "Render a low-res preview only: no upload, no state change"
         type: boolean
         default: false
+      scene_mode:
+        description: "Scenes in each video made by this run"
+        type: choice
+        options:
+          - "use each video's queue setting"
+          - "only one scene"
+          - "random scenes"
+          - "all scenes one by one"
+        default: "use each video's queue setting"
 
 permissions:
   contents: write
@@ -54,8 +63,14 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           COUNT: ${{ github.event.inputs.count }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
+          SCENE_MODE: ${{ github.event.inputs.scene_mode }}
         run: |
           ARGS=""
+          case "$SCENE_MODE" in
+            "only one scene") ARGS="$ARGS --scene-mode single" ;;
+            "random scenes") ARGS="$ARGS --scene-mode random" ;;
+            "all scenes one by one") ARGS="$ARGS --scene-mode all" ;;
+          esac  # blank (scheduled runs) or "use each video's queue setting" -> no override
           if [[ "$COUNT" =~ ^[0-9]+$ ]]; then ARGS="$ARGS --count $COUNT"; fi
           if [ "$DRY_RUN" = "true" ]; then ARGS="$ARGS --dry-run"; fi
           python -m sims run-next $ARGS
