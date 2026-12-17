@@ -28,6 +28,26 @@
       },
       "duration": 730.67,
       "status": "rendered"
+    },
+    {
+      "id": "20261217-19343",
+      "scene": "pendulum_wave",
+      "scene_mode": "single",
+      "palette": "peach",
+      "root": "F",
+      "scale": "dorian",
+      "hook": "Watch the waves form",
+      "title": "Pendulum Waves x21: Watch Them Line Up (12 Minutes)",
+      "publish_at": "2026-12-17T22:00:00Z",
+      "rendered_at": "2026-12-17T12:01:46Z",
+      "stats": {
+        "rounds": 21,
+        "minutes": 12,
+        "scene_count": 1,
+        "pendulums": 300
+      },
+      "duration": 749.47,
+      "status": "rendered"
     }
   ]
 }
