@@ -48,6 +48,26 @@
       },
       "duration": 749.47,
       "status": "rendered"
+    },
+    {
+      "id": "20261217-27c76",
+      "scene": "brick_break",
+      "scene_mode": "single",
+      "palette": "mint",
+      "root": "E",
+      "scale": "major",
+      "hook": "No paddle needed",
+      "title": "17 Walls Of Bricks, One Ball (12 Minutes Of Relaxing Sounds)",
+      "publish_at": "2026-12-18T22:00:00Z",
+      "rendered_at": "2026-12-18T12:03:50Z",
+      "stats": {
+        "rounds": 17,
+        "minutes": 12,
+        "scene_count": 1,
+        "bricks": 435
+      },
+      "duration": 743.57,
+      "status": "rendered"
     }
   ]
 }
