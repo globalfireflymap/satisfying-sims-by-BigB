@@ -68,6 +68,26 @@
       },
       "duration": 743.57,
       "status": "rendered"
+    },
+    {
+      "id": "20261217-d19dd",
+      "scene": "plinko",
+      "scene_mode": "single",
+      "palette": "lime",
+      "root": "Bb",
+      "scale": "pentatonic_minor",
+      "hook": "Pick a bin",
+      "title": "Watch The Bell Curve Build Itself x25 (12 Minutes)",
+      "publish_at": "2026-12-19T22:00:00Z",
+      "rendered_at": "2026-12-19T16:02:12Z",
+      "stats": {
+        "rounds": 25,
+        "minutes": 12,
+        "scene_count": 1,
+        "balls": 1359
+      },
+      "duration": 744.5,
+      "status": "rendered"
     }
   ]
 }
