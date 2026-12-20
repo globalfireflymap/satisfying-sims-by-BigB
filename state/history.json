@@ -88,6 +88,25 @@
       },
       "duration": 744.5,
       "status": "rendered"
+    },
+    {
+      "id": "20261217-dcd05",
+      "scene": "polyrhythm",
+      "scene_mode": "single",
+      "palette": "royal",
+      "root": "F",
+      "scale": "lydian",
+      "hook": "Listen to the rhythm",
+      "title": "Bouncing Polyrhythm: They All Land Together x22 | 12 Min",
+      "publish_at": "2026-12-20T22:00:00Z",
+      "rendered_at": "2026-12-20T16:16:53Z",
+      "stats": {
+        "rounds": 22,
+        "minutes": 12,
+        "scene_count": 1
+      },
+      "duration": 744.87,
+      "status": "rendered"
     }
   ]
 }
