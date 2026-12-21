@@ -107,6 +107,26 @@
       },
       "duration": 744.87,
       "status": "rendered"
+    },
+    {
+      "id": "20261217-bd963",
+      "scene": "polygon_countdown",
+      "scene_mode": "single",
+      "palette": "ocean",
+      "root": "E",
+      "scale": "major",
+      "hook": "Count the sides",
+      "title": "Octagon To Triangle To Nothing x23 (13 Minutes Of Relaxing Physics)",
+      "publish_at": "2026-12-21T22:00:00Z",
+      "rendered_at": "2026-12-21T20:26:57Z",
+      "stats": {
+        "rounds": 23,
+        "minutes": 13,
+        "scene_count": 1,
+        "bounces": 1399
+      },
+      "duration": 754.7,
+      "status": "rendered"
     }
   ]
 }
