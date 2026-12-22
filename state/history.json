@@ -127,6 +127,26 @@
       },
       "duration": 754.7,
       "status": "rendered"
+    },
+    {
+      "id": "20261217-b5b44",
+      "scene": "string_art",
+      "scene_mode": "single",
+      "palette": "peach",
+      "root": "D",
+      "scale": "pentatonic_major",
+      "hook": "Every bounce ties a string",
+      "title": "Every Bounce Ties A String: 16 Pieces Of String Art | 12 Min",
+      "publish_at": "2026-12-22T22:00:00Z",
+      "rendered_at": "2026-12-22T18:10:33Z",
+      "stats": {
+        "rounds": 16,
+        "minutes": 12,
+        "scene_count": 1,
+        "strings": 957
+      },
+      "duration": 732.2,
+      "status": "rendered"
     }
   ]
 }
