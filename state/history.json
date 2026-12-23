@@ -147,6 +147,26 @@
       },
       "duration": 732.2,
       "status": "rendered"
+    },
+    {
+      "id": "20261217-c8be3",
+      "scene": "dot_eater",
+      "scene_mode": "single",
+      "palette": "midnight",
+      "root": "C",
+      "scale": "pentatonic_minor",
+      "hook": "Feed the ball",
+      "title": "A Hungry Ball Eats 3404 Dots | 12 Min Satisfying Simulation",
+      "publish_at": "2026-12-23T22:00:00Z",
+      "rendered_at": "2026-12-23T18:09:46Z",
+      "stats": {
+        "rounds": 34,
+        "minutes": 12,
+        "scene_count": 1,
+        "dots": 3404
+      },
+      "duration": 735.4,
+      "status": "rendered"
     }
   ]
 }
