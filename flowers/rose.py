@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 
+from . import kit
 from .draw import TAU, cairo
 from .physics import smooth
 
@@ -43,46 +44,13 @@ def _petal(c, L, w):
     c.close_path()
 
 
-def _bud(c, R, a):
-    """Closed bud seen from the side, pointing along +x."""
-    c.save()
-    c.scale(R, R)
-    c.move_to(-.42, 0)
-    c.curve_to(-.40, -.36, .10, -.44, .56, -.05)
-    c.curve_to(.60, 0, .60, 0, .56, .05)
-    c.curve_to(.10, .44, -.40, .36, -.42, 0)
-    g = cairo.LinearGradient(0, -.34, 0, .34)
-    g.add_color_stop_rgba(0, .98, .36, .46, a)
-    g.add_color_stop_rgba(.45, .86, .10, .22, a)
-    g.add_color_stop_rgba(1, .50, .02, .11, a)
-    c.set_source(g)
-    c.fill()
-    c.set_line_cap(cairo.LINE_CAP_ROUND)
-    c.set_line_width(.045)
-    c.set_source_rgba(.42, .01, .09, .8 * a)      # wrapped petal edges
-    c.move_to(.50, -.03)
-    c.curve_to(.20, -.02, -.05, .10, -.20, .28)
-    c.stroke()
-    c.set_source_rgba(1, .66, .72, .55 * a)
-    c.move_to(.46, -.08)
-    c.curve_to(.20, -.24, -.05, -.26, -.22, -.20)
-    c.stroke()
-    for y, tip in ((-.30, .02), (.30, .02), (0, .10)):   # sepals
-        c.move_to(-.50, 0)
-        c.curve_to(-.42, y * 1.1 - .05, -.2, y * 1.25, tip, y * 1.05)
-        c.curve_to(-.16, y * .7, -.26, y * .4 + .05, -.50, 0)
-        c.set_source_rgba(.30, .56, .28, a)
-        c.fill()
-    c.restore()
-
-
 def draw(c, R, op, bud, veins=False, alpha=1.0):
     """Rose at the origin. op 0 = closed bud pointing along `bud`, 1 = fully open."""
     o = max(0.0, op)
     c.save()
     c.rotate(bud)
     if o < .45:
-        _bud(c, R, alpha * (1 - smooth(.15, .45, o)))
+        kit.bud(c, R, alpha * (1 - smooth(.15, .45, o)), (.98, .36, .46), (.86, .10, .22), (.50, .02, .11))
     show = alpha * smooth(.05, .30, o)
     if show > 0:
         for k, (size, count, width, turn, col) in enumerate(LAYERS):

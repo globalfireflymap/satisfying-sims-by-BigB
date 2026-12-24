@@ -14,7 +14,7 @@ on:
       flower:
         description: "Shorts only. Long videos mix every ticked flower"
         type: choice
-        options: [next, jasmine, rose]
+        options: [next, jasmine, rose, sunflower, lotus, cherry_blossom, lavender, tulip, dahlia, orchid, hibiscus]
         default: next
       upload:
         description: "Schedule it on YouTube"

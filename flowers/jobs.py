@@ -14,12 +14,17 @@ from zoneinfo import ZoneInfo
 from sims.schedule import next_slot, parse_iso, to_iso
 
 ROOT = Path(__file__).resolve().parent.parent
-# Flowers that can be drawn: id -> name, plural for titles. Keep READY in docs/flowers.html the same.
-READY = {"jasmine": ("Jasmine", "Jasmine Flowers"), "rose": ("Rose", "Roses")}
+# id -> name, plural for titles. Each id is a module in this folder; docs/flowers.html lists the same ones.
+FLOWERS = {
+    "jasmine": ("Jasmine", "Jasmine Flowers"), "rose": ("Rose", "Roses"), "sunflower": ("Sunflower", "Sunflowers"),
+    "lotus": ("Lotus", "Lotus Flowers"), "cherry_blossom": ("Cherry Blossom", "Cherry Blossoms"),
+    "lavender": ("Lavender", "Lavender Sprigs"), "tulip": ("Tulip", "Tulips"), "dahlia": ("Dahlia", "Dahlias"),
+    "orchid": ("Orchid", "Orchids"), "hibiscus": ("Hibiscus", "Hibiscus Flowers"),
+}
 DEFAULTS = {
     "short": {"fps": 60, "buds": 100, "hook": "Can it open all {buds}?", "days": [], "publish_time": ""},
     "long": {"fps": 30, "minutes": [12, 15], "buds": [80, 140], "hook": "Which flower is your favourite?", "days": [], "publish_time": ""},
-    "show_counter": True, "scheduled_runs_upload": False, "flowers": {},
+    "flower_size": "medium", "show_counter": True, "scheduled_runs_upload": False, "flowers": {},
 }
 SECRETS = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
 
@@ -42,18 +47,18 @@ def due(settings, cfg, now):
 
 
 def chosen(settings, mode):
-    return [f for f in READY if settings["flowers"].get(f, {}).get(mode, True)]
+    return [f for f in FLOWERS if settings["flowers"].get(f, {}).get(mode, True)]
 
 
 def pick_flower(settings, state, wanted):
     """The wanted flower, or for "next" the ticked one that has waited longest."""
     if wanted != "next":
-        if wanted not in READY:
-            raise SystemExit(f"'{wanted}' is not drawn yet. Ready now: {', '.join(READY)}.")
+        if wanted not in FLOWERS:
+            raise SystemExit(f"Unknown flower '{wanted}'. Choose one of: {', '.join(FLOWERS)}.")
         return wanted
     ready = chosen(settings, "short")
     if not ready:
-        raise SystemExit(f"No finished flower is ticked for Short. Ready now: {', '.join(READY)}.")
+        raise SystemExit(f"No flower is ticked for Short on the settings page.")
     made = [v["flower"] for v in state["videos"] if v["mode"] == "short"]
     return min(ready, key=lambda f: max((i for i, m in enumerate(made) if m == f), default=-1))
 
@@ -62,10 +67,12 @@ def plan(settings, mode, flower, seed):
     """What each round is: (flower, buds, seconds, seed)."""
     if mode == "short":
         n = int(settings["short"]["buds"])
-        return [(flower, n, 40 + max(0, n - 100) * .2, seed)]   # over 100 buds needs a little longer
+        # many or big flowers need a little longer, or the balls would have to rush
+        extra = {"large": 4, "xlarge": 8}.get(settings["flower_size"], 0)
+        return [(flower, n, 40 + max(0, n - 100) * .2 + extra, seed)]
     ready = chosen(settings, "long")
     if not ready:
-        raise SystemExit(f"No finished flower is ticked for Long. Ready now: {', '.join(READY)}.")
+        raise SystemExit(f"No flower is ticked for Long on the settings page.")
     lo, hi = settings["long"]["minutes"]
     b0, b1 = settings["long"]["buds"]
     target = min((lo + hi) / 2, 14.9) * 60     # over 15 minutes needs a verified channel
@@ -79,31 +86,33 @@ def plan(settings, mode, flower, seed):
 
 
 def _make_round(job):
-    from .physics import best_round, layout
-    flower, n, seconds, seed, fps = job
-    return best_round(layout(importlib.import_module("flowers." + flower).inside, n), seed, seconds, fps)
+    from .physics import best_round, flower_sizes, layout, make_room, touch_radius
+    flower, n, seconds, seed, fps, size = job
+    sizes = flower_sizes(size, n)
+    buds = make_room(layout(importlib.import_module("flowers." + flower).inside, n), touch_radius(n, sizes))
+    return best_round(buds, seed, seconds, fps, sizes=sizes)
 
 
 def metadata(settings, mode, rounds):
     """rounds: list of (flower, buds, seconds)."""
     flower, n, _ = rounds[0]
     total = sum(r[1] for r in rounds)
-    names = [READY[f][0] for f in dict.fromkeys(r[0] for r in rounds)]
+    names = [FLOWERS[f][0] for f in dict.fromkeys(r[0] for r in rounds)]
     if mode == "short":
         own = settings["flowers"].get(flower, {}).get("title", "").strip()
-        title = own or f"Can One Ball Open All {n} {READY[flower][1]}?"
+        title = own or f"Can One Ball Open All {n} {FLOWERS[flower][1]}?"
         lines = [f"One glowing ball, {n} closed buds. Will it open every one of them?"]
         tags = "#shorts #satisfying #flowers"
     else:
         listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
         minutes = round(sum(r[2] for r in rounds) / 60)
-        title = f"{total} Flowers Bloom One By One | {minutes} Min Satisfying {' & '.join(names[:3])}"
+        title = f"{total} Flowers Bloom One By One | {minutes} Min Satisfying {' & '.join(names) if len(names) < 4 else str(len(names)) + ' Kinds Of Flowers'}"
         lines = [f"{listed}: {len(rounds)} rounds, {total} buds, and every one has to open."]
         if len(rounds) >= 3:       # YouTube shows chapters from three upwards
             lines += ["", "Rounds:"]
             t = 0.0
             for k, (f, b, s) in enumerate(rounds):
-                lines.append(f"{int(t) // 60}:{int(t) % 60:02d} Round {k + 1} - {READY[f][0]}, {b} buds")
+                lines.append(f"{int(t) // 60}:{int(t) % 60:02d} Round {k + 1} - {FLOWERS[f][0]}, {b} buds")
                 t += s
         tags = "#satisfying #flowers #asmr"
     lines += ["", "Every note is played by the simulation itself: each bud that opens adds one to the melody.",
@@ -140,17 +149,20 @@ def make(mode, flower="next", upload=False, preview=False, out=None, root=ROOT, 
     if mode == "short":
         flower = pick_flower(settings, state, flower)
     fps = 30 if preview else int(settings[mode]["fps"])
+    size = settings["flower_size"]
+    if size not in ("small", "medium", "large", "xlarge", "random"):
+        raise SystemExit(f"Unknown flower size '{size}' in flowers/settings.json.")
     todo = plan(settings, mode, flower, seed)
-    log(f"{mode}: {len(todo)} round(s), choosing the best simulations ...")
+    log(f"{mode}: {len(todo)} round(s), {size} flowers, choosing the best simulations ...")
     from .render import render, workers
     with mp.Pool(min(workers(), len(todo))) as pool:
-        rounds = pool.map(_make_round, [(*t, fps) for t in todo], chunksize=1)
+        rounds = pool.map(_make_round, [(*t, fps, size) for t in todo], chunksize=1)
     infos = []
     for k, (f, n, *_) in enumerate(todo):
         hook = settings[mode]["hook"] if k == 0 else ""       # long videos show it once
         if mode == "short":
             hook = settings["flowers"].get(f, {}).get("hook", "").strip() or hook
-        infos.append({"mode": mode, "flower": f, "name": READY[f][0], "hook": hook.replace("{buds}", str(n)),
+        infos.append({"mode": mode, "flower": f, "name": FLOWERS[f][0], "hook": hook.replace("{buds}", str(n)),
                       "counter": bool(settings["show_counter"]), "number": k + 1, "rounds": len(todo)})
         log(f"  round {k + 1}: {f}, {n} buds, {rounds[k].total:.1f} s, seed {rounds[k].seed}")
     meta = metadata(settings, mode, [(t[0], t[1], r.total) for t, r in zip(todo, rounds)])

@@ -34,7 +34,7 @@ class Film:
         self.fs = bud_scale(n)
         rng = np.random.default_rng(1)
         self.angle = np.arctan2(self.buds[:, 1], self.buds[:, 0]) + rng.uniform(-.5, .5, n)
-        self.size = 37 * self.fs * rng.uniform(.93, 1.1, n)
+        self.size = 37 * self.fs * rnd.sizes * rng.uniform(.93, 1.1, n)
         self.phase = rng.uniform(0, TAU, n)
         self.flies = rng.uniform(0, 1, (46, 6))
         self.spark = rng.uniform(0, 1, (n, 9, 4))
@@ -116,7 +116,7 @@ class Film:
     def stamp(self, c, kind, r, zoom, alpha=1.0):
         """Paint a ready-made flower (kind 1) or closed bud (kind 0) of radius r at the origin."""
         need = r * zoom * self.scale
-        px = next((p for p in (12, 18, 26, 38, 56, 84, 126) if p >= need), 190)
+        px = next((p for p in (12, 18, 26, 38, 56, 84, 126, 190) if p >= need), 280)
         if (kind, px) not in self.sprites:
             m = math.ceil(px * 1.45)
             s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 2 * m, 2 * m)
@@ -243,7 +243,7 @@ class Film:
                 self.stamp(c, 0, self.size[i] * big, zoom)
             elif small > 0:
                 pulse = 1 + .16 * math.exp(-((t - E - .12 - np.hypot(x, y) / 1500) / .13) ** 2)
-                glow(c, 0, 0, 78 * self.fs, self.kind.LIGHT, (.13 + .55 * math.exp(-age * 3.2)) * small)
+                glow(c, 0, 0, 78 * self.fs * r.sizes[i], self.kind.LIGHT, (.13 + .55 * math.exp(-age * 3.2)) * small)
                 if age < .7:
                     self.kind.draw(c, self.size[i] * pulse, back(age / .62), turn, alpha=small)
                 else:
@@ -309,7 +309,7 @@ class Film:
 
     def text_long(self, c, t, n, t_break):             # left of the ring
         x, w = 372, 620
-        label(c, self.info["name"], x, 330, 88, 1, width=w)
+        label(c, self.info["name"], x, 330, 88, 1, width=540)
         if self.info["rounds"] > 1:
             label(c, f"Round {self.info['number']} of {self.info['rounds']}", x, 392, 38, .75, self.kind.RING, width=w)
         self.counter(c, x, 580, 118, t, n, t_break)

@@ -14,7 +14,7 @@
   main{padding:16px;max-width:960px;margin:0 auto}
   section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
   input,select,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
-  input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+  input[type=checkbox],input[type=radio]{width:18px;height:18px;margin:0;accent-color:var(--acc)}
   button{cursor:pointer} button:hover:not(:disabled){border-color:var(--acc)}
   button.primary{background:var(--acc);color:#04121a;border-color:var(--acc);font-weight:600}
   button:disabled{opacity:.45;cursor:not-allowed}
@@ -32,7 +32,6 @@
   .scroll{overflow-x:auto} table{width:100%;border-collapse:collapse}
   th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--mute);font-weight:500;font-size:13px}
   td input:not([type=checkbox]){width:100%;min-width:150px} td.name{white-space:nowrap}
-  .soon{color:var(--mute);font-size:13px}
   .save{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;background:var(--bg);border-top:1px solid var(--line)}
 </style>
 </head>
@@ -54,7 +53,7 @@
 const FILE = "flowers/settings.json", WORKFLOW = "flowers.yml", KEY = "sims_dash";  // KEY is shared with index.html
 const FLOWERS = [["jasmine", "Jasmine"], ["rose", "Rose"], ["sunflower", "Sunflower"], ["lotus", "Lotus"], ["cherry_blossom", "Cherry Blossom"],
   ["lavender", "Lavender"], ["tulip", "Tulip"], ["dahlia", "Dahlia"], ["orchid", "Orchid"], ["hibiscus", "Hibiscus"]];
-const READY = new Set(["jasmine", "rose"]);  // flowers that can be drawn; same list as flowers/jobs.py
+const SIZES = [["small", "Small"], ["medium", "Medium"], ["large", "Large"], ["xlarge", "Extra large"], ["random", "Random sizes"]];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];  // 0 = Monday, like Python's weekday()
 const CATEGORIES = [["24", "Entertainment"], ["1", "Film & Animation"], ["10", "Music"], ["22", "People & Blogs"], ["23", "Comedy"], ["26", "Howto & Style"], ["27", "Education"], ["28", "Science & Technology"]];
 const LANGS = [["en", "English"], ["en-US", "English (US)"], ["en-GB", "English (UK)"], ["ar", "Arabic"], ["fr", "French"], ["de", "German"], ["hi", "Hindi"], ["pt", "Portuguese"], ["es", "Spanish"], ["ur", "Urdu"]];
@@ -66,6 +65,7 @@ const defaults = () => ({
   version: 1,
   short: { fps: 60, buds: 100, hook: "Can it open all {buds}?", days: [], publish_time: "" },
   long: { fps: 30, minutes: [12, 15], buds: [80, 140], hook: "Which flower is your favourite?", days: [], publish_time: "" },
+  flower_size: "medium",
   show_counter: true,
   scheduled_runs_upload: false,
   flowers: Object.fromEntries(FLOWERS.map(([id]) => [id, { short: true, long: true, hook: "", title: "" }]))
@@ -131,7 +131,7 @@ function problem() {
   if (!(lo >= 1 && hi <= 15 && lo < hi)) return "Long: minutes must be between 1 and 15, with the minimum below the maximum.";
   if (!int(b0, 40, 150) || !int(b1, 40, 150) || b0 > b1) return "Long: buds must be whole numbers from 40 to 150, smallest first.";
   for (const m of ["short", "long"])
-    if (!FLOWERS.some(([id]) => READY.has(id) && d.flowers[id][m])) return "Tick at least one finished flower (Jasmine or Rose) for " + m + " videos.";
+    if (!FLOWERS.some(([id]) => d.flowers[id][m])) return "Tick at least one flower for " + m + " videos.";
   return "";
 }
 async function save() {
@@ -267,11 +267,11 @@ function render() {
     h("section", {}, h("h2", {}, "Make a video now"),
       S.workflow ? h("p", { class: "hint" }, "Uses the saved settings, so save your changes first. Long videos use every flower ticked for Long.")
         : h("div", { class: "msg warn" }, "The flower renderer (.github/workflows/" + WORKFLOW + ") is not in this repo yet. You can save settings now; this button turns on once it is added."),
-      h("div", { class: "row" }, field("Type", mode), field("Flower", select([["next", "Next in the list"], ...FLOWERS.filter(([id]) => READY.has(id))], "next", null, "r-flower")),
+      h("div", { class: "row" }, field("Type", mode), field("Flower", select([["next", "Next in the list"], ...FLOWERS], "next", null, "r-flower")),
         check("Schedule on YouTube", false, null, "r-upload"), h("button", { class: "primary", id: "run", onclick: run }, "Make video")),
       S.workflow && h("div", { class: "row" }, h("b", {}, "Recent runs"), h("button", { onclick: loadRuns }, "Refresh")),
       S.workflow && h("div", { id: "runs", class: "scroll" })),
-    h("section", {}, h("h2", {}, "Short video"), h("p", { class: "hint" }, "Vertical 1080x1920, one flower. About 40 seconds, up to 50 with more than 100 buds."),
+    h("section", {}, h("h2", {}, "Short video"), h("p", { class: "hint" }, "Vertical 1080x1920, one flower. About 40 seconds, or up to 58 with more or bigger flowers."),
       h("div", { class: "grid" }, field("Buds to open", num(d.short, "buds", 40, 150), "40 to 150"), fps(d.short),
         field("On-screen text", text(d.short, "hook", 40), "{buds} becomes the number"), time(d.short)), schedule(d.short, "Short")),
     h("section", {}, h("h2", {}, "Long video"), h("p", { class: "hint" }, "Wide 1920x1080, one chapter per round. The flowers ticked below take turns."),
@@ -279,9 +279,13 @@ function render() {
         field("Fewest buds", num(d.long.buds, 0, 40, 150)), field("Most buds", num(d.long.buds, 1, 40, 150)), fps(d.long),
         field("Opening text", text(d.long, "hook", 60)), time(d.long)), schedule(d.long, "Long")),
     h("section", {}, h("h2", {}, "Flowers"), h("p", { class: "hint" }, "Tick where each flower is used. Its own text and title apply to its Short; leave them empty for the automatic ones."),
+      h("div", { class: "row", role: "radiogroup", "aria-label": "Flower size", style: "margin-bottom:4px" }, h("span", {}, "Flower size:"),
+        SIZES.map(([v, l]) => h("label", { class: "check" }, h("input", { type: "radio", name: "flower-size", value: v, checked: d.flower_size === v,
+          onchange: () => { d.flower_size = v; changed(); } }), l))),
+      h("p", { class: "hint" }, "Used for Short and Long. Bigger flowers are easier for the ball to hit. Random mixes small to extra large in one video."),
       h("div", { class: "scroll" }, h("table", {}, h("tr", {}, ["Flower", "Short", "Long", "On-screen text", "YouTube title"].map(x => h("th", {}, x))),
         FLOWERS.map(([id, name]) => { const f = d.flowers[id], box = m => h("td", {}, h("input", { type: "checkbox", "aria-label": name + " in " + m + " videos", checked: f[m], onchange: e => { f[m] = e.target.checked; changed(); } }));
-          return h("tr", {}, h("td", { class: "name" }, name, !READY.has(id) && h("span", { class: "soon" }, " (coming later)")), box("short"), box("long"), h("td", {}, text(f, "hook", 40, "Automatic", name + " on-screen text")), h("td", {}, text(f, "title", 100, "Automatic", name + " YouTube title"))); })))),
+          return h("tr", {}, h("td", { class: "name" }, name), box("short"), box("long"), h("td", {}, text(f, "hook", 40, "Automatic", name + " on-screen text")), h("td", {}, text(f, "title", 100, "Automatic", name + " YouTube title"))); })))),
     channelSection(),
     h("section", {}, h("h2", {}, "All videos"), h("div", { class: "row" }, check("Show the bud counter", d.show_counter, v => { d.show_counter = v; }),
       check("Upload automatic videos to YouTube", d.scheduled_runs_upload, v => { d.scheduled_runs_upload = v; })),

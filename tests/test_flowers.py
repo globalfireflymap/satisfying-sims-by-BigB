@@ -9,7 +9,8 @@ from pathlib import Path
 import numpy as np
 
 from flowers import jobs
-from flowers.physics import BALL, OUTRO, RING, best_round, fit, layout, simulate
+from flowers.physics import (BALL, OUTRO, RING, SIZES, best_round, fit, flower_sizes, layout, make_room, simulate,
+                             touch_radius)
 
 ROOT = Path(__file__).resolve().parent.parent
 CFG = {"timezone": "America/New_York", "slots": ["17:00"], "min_lead_minutes": 60}
@@ -55,6 +56,28 @@ class PhysicsTests(unittest.TestCase):
         self.assertAlmostEqual(fit(a, self.buds, 1, 52.345, 30).total * 30 % 1, 0, places=6)
 
 
+class SizeTests(unittest.TestCase):
+    def test_sizes(self):
+        self.assertEqual(set(flower_sizes("medium", 50)), {1.0})
+        mixed = flower_sizes("random", 100)
+        self.assertAlmostEqual(mixed.min(), SIZES["small"])
+        self.assertAlmostEqual(mixed.max(), SIZES["xlarge"])
+        self.assertGreater(len(set(mixed)), 90)
+
+    def test_every_size_can_be_played_and_hits_match_the_flower(self):
+        for option in ("small", "xlarge", "random"):
+            for n in (40, 150):
+                with self.subTest(option=option, n=n):
+                    sizes = flower_sizes(option, n)
+                    touch = touch_radius(n, sizes)
+                    buds = make_room(layout(disc, n), touch)
+                    r = best_round(buds, 1, 45, 30, tries=12, sizes=sizes)
+                    self.assertEqual(len(set(r.order)), n)
+                    for i in r.order:
+                        d = min(np.hypot(*(r.path(r.opened[i], b) - buds[i])) for b in range(len(r.paths)))
+                        self.assertLess(abs(d - touch[i]), 6)
+
+
 class JobTests(unittest.TestCase):
     def setUp(self):
         self.s = copy.deepcopy(jobs.DEFAULTS)
@@ -64,7 +87,7 @@ class JobTests(unittest.TestCase):
             root = Path(d)
             self.assertEqual(jobs.load_settings(root), jobs.DEFAULTS)
             (root / "flowers").mkdir()
-            (root / "flowers/settings.json").write_text(json.dumps({"short": {"buds": 60}, "flowers": {"rose": {"short": False}}}))
+            (root / "flowers/settings.json").write_text(json.dumps({"short": {"buds": 60}, "flowers": {f: {"short": False} for f in jobs.FLOWERS if f != "jasmine"}}))
             s = jobs.load_settings(root)
         self.assertEqual((s["short"]["buds"], s["short"]["fps"]), (60, 60))
         self.assertEqual(jobs.chosen(s, "short"), ["jasmine"])
@@ -74,13 +97,13 @@ class JobTests(unittest.TestCase):
         friday_utc = datetime(2026, 12, 25, 2, 0, tzinfo=timezone.utc)   # still Thursday in New York
         self.assertEqual(jobs.due(self.s, CFG, friday_utc), ["short"])
 
-    def test_next_takes_turns_and_unfinished_flowers_are_refused(self):
+    def test_next_takes_turns_and_unknown_flowers_are_refused(self):
         made = lambda *f: {"videos": [{"mode": "short", "flower": x} for x in f]}
         self.assertEqual(jobs.pick_flower(self.s, made(), "next"), "jasmine")
         self.assertEqual(jobs.pick_flower(self.s, made("jasmine"), "next"), "rose")
-        self.assertEqual(jobs.pick_flower(self.s, made("jasmine", "rose"), "next"), "jasmine")
+        self.assertEqual(jobs.pick_flower(self.s, made(*jobs.FLOWERS), "next"), "jasmine")
         with self.assertRaises(SystemExit):
-            jobs.pick_flower(self.s, made(), "tulip")
+            jobs.pick_flower(self.s, made(), "daisy")
 
     def test_long_plan_and_chapters(self):
         for minutes in ([1, 2], [12, 15], [14, 15]):
@@ -106,10 +129,14 @@ class JobTests(unittest.TestCase):
 
     def test_page_workflow_and_code_list_the_same_flowers(self):
         page = (ROOT / "docs/flowers.html").read_text(encoding="utf-8")
-        ready = re.findall(r'"(\w+)"', re.search(r"const READY = new Set\(\[(.*?)\]\)", page).group(1))
-        self.assertEqual(ready, list(jobs.READY))
+        block = re.search(r"const FLOWERS = \[(.*?)\];", page, re.S).group(1)
+        self.assertEqual(re.findall(r'\["(\w+)", "([^"]+)"\]', block), [(k, v[0]) for k, v in jobs.FLOWERS.items()])
+        sizes = re.findall(r'\["(\w+)"', re.search(r"const SIZES = \[(.*?)\];", page).group(1))
+        self.assertEqual(sizes, [*SIZES, "random"])
+        self.assertIn('flower_size: "medium"', page)
+        self.assertEqual(jobs.DEFAULTS["flower_size"], "medium")
         flow = (ROOT / ".github/workflows/flowers.yml").read_text(encoding="utf-8")
-        self.assertIn(f"options: [next, {', '.join(jobs.READY)}]", flow)
+        self.assertIn(f"options: [next, {', '.join(jobs.FLOWERS)}]", flow)
 
 
 if __name__ == "__main__":

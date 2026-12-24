@@ -18,6 +18,8 @@ TAU = 2 * math.pi
 RING, BALL = 478.0, 12.0
 SPLIT_AT = (.30, .58, .80)   # share of open buds at which every ball splits in two
 OUTRO = 6.0              # seconds from the last bud to the end of the round
+START = 440.0            # the ball starts within this distance of the middle
+SIZES = {"small": .72, "medium": 1.0, "large": 1.25, "xlarge": 1.5}
 DV = 1 / 480             # resolution of the slow-motion time map
 
 
@@ -29,6 +31,33 @@ def smooth(a, b, x):
 def bud_scale(n):
     """Fewer buds are drawn bigger, so the shape always looks equally full."""
     return math.sqrt(100 / n)
+
+
+def flower_sizes(option, n):
+    """How big each of the n flowers is, 1 = medium. "random" mixes everything from small to extra large."""
+    if option == "random":
+        rng = np.random.default_rng(11)
+        lo, hi = SIZES["small"], SIZES["xlarge"]
+        return rng.permutation(np.exp(np.linspace(math.log(lo), math.log(hi), n)))   # evenly mixed, never all alike
+    return np.full(n, SIZES[option])
+
+
+def touch_radius(n, sizes):
+    """How close the middle of a ball gets to each closed bud before it opens."""
+    return 31 * bud_scale(n) * sizes
+
+
+def make_room(buds, touch):
+    """Big flowers can fill the whole ring. Then pull the buds in until the ball has space to start."""
+    rng = np.random.default_rng(3)
+    p = rng.uniform(-START, START, (4000, 2))
+    p = p[np.hypot(p[:, 0], p[:, 1]) < START]
+    for _ in range(30):
+        free = (np.hypot(p[:, :1] - buds[:, 0], p[:, 1:] - buds[:, 1]) - touch).min(1) > 50
+        if free.mean() > .04:
+            break
+        buds = buds * .97
+    return buds
 
 
 def layout(inside, n):
@@ -48,6 +77,7 @@ def layout(inside, n):
 class Round:
     """Everything the film needs. Times are video seconds, positions are relative to the ring."""
     buds: np.ndarray
+    sizes: np.ndarray             # flower sizes, 1 = medium
     seed: int
     opened: np.ndarray            # when each bud opens
     order: list                   # bud indices in opening order
@@ -72,14 +102,14 @@ class Round:
         return np.where(s[..., None] < 0, p[0, 1:] + v * s[..., None], out)   # which closes the loop
 
 
-def simulate(buds, seed):
+def simulate(buds, seed, sizes=None):
     """Play one round at unit pace. Returns None when the start is unusable or it never ends."""
     n = len(buds)
-    touch = 31 * bud_scale(n)
+    touch = touch_radius(n, np.ones(n) if sizes is None else sizes)
     rng = np.random.default_rng(seed)
-    a, d = rng.uniform(0, TAU), RING * math.sqrt(rng.uniform(.2, .85))
+    a, d = rng.uniform(0, TAU), START * math.sqrt(rng.uniform(.2, 1))
     start = np.array([d * math.cos(a), d * math.sin(a)])
-    if np.min(np.hypot(*(buds - start).T)) < touch + 50:
+    if np.min(np.hypot(*(buds - start).T) - touch) < 50:
         return None
     a = rng.uniform(0, TAU)
     pos, vel = start[None].copy(), np.array([[math.cos(a), math.sin(a)]])
@@ -136,7 +166,7 @@ def simulate(buds, seed):
             for k, path in enumerate(paths):
                 path.append((t + 9, *(pos[k] + vel[k])))
             return dict(opened=opened, order=order, walls=walls, paths=[np.array(p) for p in paths],
-                        split_at=split_at, touch=touch, end=t)
+                        split_at=split_at, touch=float(touch[order[-1]]), end=t)
         if len(order) in split_at:
             ang = np.arctan2(vel[:, 1], vel[:, 0])
             ang = np.concatenate([ang - .5, ang + .5])
@@ -183,7 +213,7 @@ def time_map(near, end, total):
     return np.interp(np.arange(int(total / DV) + 16) * DV, video, s)
 
 
-def fit(sim, buds, seed, total, fps):
+def fit(sim, buds, seed, total, fps, sizes=None):
     """Scale a simulated round so that it lasts `total` seconds, slow motion included."""
     total = round(total * fps) / fps
     want, near0 = total - OUTRO, near_misses(sim, buds)
@@ -198,7 +228,7 @@ def fit(sim, buds, seed, total, fps):
     v = lambda s: float(np.searchsorted(smap, s / pace) * DV)
     opened = np.array([v(t) for t in sim["opened"]])
     paths = [np.column_stack([p[:, 0] / pace, p[:, 1:]]) for p in sim["paths"]]
-    return Round(buds=buds, seed=seed, opened=opened, order=sim["order"], walls=[(v(t), x, y) for t, x, y in sim["walls"]],
+    return Round(buds=buds, sizes=np.ones(len(buds)) if sizes is None else sizes, seed=seed, opened=opened, order=sim["order"], walls=[(v(t), x, y) for t, x, y in sim["walls"]],
                  splits=sim["split_at"], paths=paths, smap=smap, near=[v(t) for t in near0],
                  t99=float(opened[sim["order"][-2]]), end=float(opened[sim["order"][-1]]), total=total, extra={"pace": pace})
 
@@ -214,19 +244,19 @@ def rate(r):
             + 4.0 * miss(r.extra["pace"], .75, 1.3))           # natural ball speed
 
 
-def best_round(buds, seed, total, fps, tries=400):
+def best_round(buds, seed, total, fps, tries=400, sizes=None):
     """First seed that makes a flawless round, else the best of `tries`."""
     best = None
     for k in range(tries):
         s = seed + k
-        sim = simulate(buds, s)
+        sim = simulate(buds, s, sizes)
         if sim is None:
             continue
         # cheap test before the slower fit: an end that is far off can't win
         rough = (sim["end"] - sim["opened"][sim["order"][-2]]) / sim["end"] * (total - OUTRO)
         if best is not None and not 2.0 < rough < 8.0:
             continue
-        r = fit(sim, buds, s, total, fps)
+        r = fit(sim, buds, s, total, fps, sizes)
         r.score = rate(r)
         if best is None or r.score < best.score:
             best = r

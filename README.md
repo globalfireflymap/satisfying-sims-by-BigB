@@ -94,6 +94,12 @@ and *Actions: read & write*. It is stored only in your browser. Queue edits are 
 2. Register it in `SCENES`, add titles in `sims/metadata.py` and hooks in `sims/planner.py`.
 3. `python -m sims render --scene your_scene --preview --out out/t.mp4` and iterate.
 
+## Flower videos
+
+`python -m flowers` makes a second kind of video: a glowing ball opens every bud, as a Short or a 12-15 minute
+video. Ten flowers live in `flowers/` (one module each). `docs/flowers.html` edits `flowers/settings.json` and starts
+`.github/workflows/flowers.yml`. To add a flower, copy a module, then list it in `flowers/jobs.py`, the page and the workflow.
+
 ## Commands
 
 ```bash
