@@ -7,7 +7,9 @@ import math
 import numpy as np
 
 from .draw import GOLD, TAU, WHITE, cairo, glow, label, petal_path
+from .mascot import Mascot
 from .physics import BALL, RING, bud_scale, smooth
+from .quiz import Quiz
 
 SIZES = {"short": (1080, 1920), "long": (1920, 1080)}
 CENTRE = {"short": (540.0, 900.0), "long": (1230.0, 540.0)}
@@ -21,7 +23,7 @@ def back(k):  # ease-out with a little overshoot
 
 class Film:
     def __init__(self, rnd, info, scale=1.0):
-        """info: mode, flower, name, hook, counter, drifting, and for long videos number / rounds."""
+        """info: mode, flower, name, hook, counter, drifting, mascot, guess (the question, or empty), and for long videos number / rounds."""
         self.r, self.info, self.scale = rnd, info, scale
         self.kind = importlib.import_module("flowers." + info["flower"])
         self.long = info["mode"] == "long"
@@ -46,6 +48,8 @@ class Film:
         self.bg = self.make_bg()
         self.vines = self.make_vines()
         self.sprites = {}
+        self.quiz = Quiz(self) if info.get("guess") else None
+        self.mascot = Mascot(self) if info.get("mascot", True) else None
 
     def make_bg(self):
         y, x = np.mgrid[0:self.ph, 0:self.pw] / self.scale
@@ -177,6 +181,8 @@ class Film:
         self.flowers(c, t, z, reset)
         self.puffs(c, t)
         self.balls(c, alive)
+        if self.quiz:
+            self.quiz.tags(c, t)
         self.finale(c, t, t_break)
         flash = math.exp(-((t - E - .05) / .11) ** 2) if t > E - .02 else 0
         if flash > .01:
@@ -184,6 +190,8 @@ class Film:
         c.restore()
 
         self.bloom(c)
+        if self.mascot:
+            self.mascot.draw(c, t, z, f)
         (self.text_long if self.long else self.text_short)(c, t, n, t_break)
         if self.long:                                  # rounds fade into each other
             dark = max(1 - smooth(0, .5, t), smooth(total - .7, total - .05, t))
@@ -311,20 +319,35 @@ class Film:
     def text_short(self, c, t, n, t_break):            # inside the area Shorts buttons leave free
         r, end = self.r, self.r.total
         again = smooth(end - .8, end - .1, t)
-        label(c, self.info["hook"], 540, 292, 84, 1 - smooth(4.2, 4.8, t) + again)
-        label(c, "Just one left...", 540, 262, 84, self.one_left(t), GOLD)
+        if self.quiz:
+            label(c, self.info["guess"], 540, 176, 72, self.quiz.asking(t), lines=2)
+            label(c, "Just one left...", 540, 250, 80, self.one_left(t), GOLD)
+            text, a = self.quiz.result(t)
+            label(c, text, 540, 250, 80, a, GOLD)
+            self.quiz.row(c, t, 540, 340, 36)
+        else:
+            label(c, self.info["hook"], 540, 292, 84, 1 - smooth(4.2, 4.8, t) + again)
+            label(c, "Just one left...", 540, 262, 84, self.one_left(t), GOLD)
         self.counter(c, 540, 1500, 92, t, n, t_break)
         if self.info["counter"]:
             label(c, f"0 / {self.n}", 540, 1500, 92, again)
 
     def text_long(self, c, t, n, t_break):             # left of the ring
         x, w = 372, 620
-        label(c, self.info["name"], x, 330, 88, 1, width=540)
+        label(c, self.info["name"], x, 262, 88, 1, width=540)
         if self.info["rounds"] > 1:
-            label(c, f"Round {self.info['number']} of {self.info['rounds']}", x, 392, 38, .75, self.kind.RING, width=w)
-        self.counter(c, x, 580, 118, t, n, t_break)
-        label(c, self.info["hook"], x, 740, 54, smooth(.3, .8, t) * (1 - smooth(6, 6.6, t)), width=w, lines=3)
-        label(c, "Just one left...", x, 740, 60, self.one_left(t), GOLD, width=w)
+            label(c, f"Round {self.info['number']} of {self.info['rounds']}", x, 324, 38, .75, self.kind.RING, width=w)
+        self.counter(c, x, 500, 118, t, n, t_break)
+        y, start = 640, 0.0
+        if self.quiz:
+            y, start = 676, 4.4 if self.info["hook"] else 0.0       # the opening text first, then the question
+            self.quiz.row(c, t, x, 580, 32)
+            label(c, self.info["guess"], x, y, 52, smooth(start + .3, start + .8, t) * (1 - smooth(start + 6, start + 6.6, t)), width=w, lines=2)
+            text, a = self.quiz.result(t)
+            label(c, text, x, y, 58, a, GOLD, width=w)
+        end = 3.9 if start else 6
+        label(c, self.info["hook"], x, y, 52, smooth(.3, .8, t) * (1 - smooth(end, end + .5, t)), width=w, lines=2)
+        label(c, "Just one left...", x, y, 60, self.one_left(t), GOLD, width=w)
 
     def one_left(self, t):
         r = self.r

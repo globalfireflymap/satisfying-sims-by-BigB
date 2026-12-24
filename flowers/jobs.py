@@ -24,7 +24,8 @@ FLOWERS = {
 DEFAULTS = {
     "short": {"fps": 60, "buds": 100, "hook": "Can it open all {buds}?", "days": [], "publish_time": ""},
     "long": {"fps": 30, "minutes": [12, 15], "buds": [80, 140], "hook": "Which flower is your favourite?", "days": [], "publish_time": ""},
-    "flower_size": "medium", "show_counter": True, "drifting_flowers": True, "scheduled_runs_upload": False, "flowers": {},
+    "flower_size": "medium", "show_counter": True, "drifting_flowers": True, "mascot": True,
+    "guess": True, "guess_text": "Can you guess which number will be last?", "scheduled_runs_upload": False, "flowers": {},
 }
 SECRETS = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
 
@@ -100,7 +101,8 @@ def metadata(settings, mode, rounds):
     names = [FLOWERS[f][0] for f in dict.fromkeys(r[0] for r in rounds)]
     if mode == "short":
         own = settings["flowers"].get(flower, {}).get("title", "").strip()
-        title = own or f"Can One Ball Open All {n} {FLOWERS[flower][1]}?"
+        title = own or (f"Guess Which {FLOWERS[flower][0]} Opens Last: 1, 2 Or 3?" if settings["guess"]
+                        else f"Can One Ball Open All {n} {FLOWERS[flower][1]}?")
         lines = [f"One glowing ball, {n} closed buds. Will it open every one of them?"]
         tags = "#shorts #satisfying #flowers"
     else:
@@ -115,6 +117,8 @@ def metadata(settings, mode, rounds):
                 lines.append(f"{int(t) // 60}:{int(t) % 60:02d} Round {k + 1} - {FLOWERS[f][0]}, {b} buds")
                 t += s
         tags = "#satisfying #flowers #asmr"
+    if settings["guess"]:                       # never gives the answer away
+        lines.insert(1, "Which number opens last: 1, 2 or 3? Write your guess in the comments!")
     lines += ["", "Every note is played by the simulation itself: each bud that opens adds one to the melody.",
               "Made with custom Python physics. Original audio, no samples.", "", tags]
     clean = lambda s: s.replace("<", "").replace(">", "")      # YouTube rejects these
@@ -164,7 +168,8 @@ def make(mode, flower="next", upload=False, preview=False, out=None, root=ROOT, 
             hook = settings["flowers"].get(f, {}).get("hook", "").strip() or hook
         infos.append({"mode": mode, "flower": f, "name": FLOWERS[f][0], "hook": hook.replace("{buds}", str(n)),
                       "counter": bool(settings["show_counter"]),
-                      "drifting": bool(settings["drifting_flowers"]), "number": k + 1, "rounds": len(todo)})
+                      "drifting": bool(settings["drifting_flowers"]), "mascot": bool(settings["mascot"]),
+                      "guess": settings["guess"] and (settings["guess_text"].strip() or DEFAULTS["guess_text"]), "number": k + 1, "rounds": len(todo)})
         log(f"  round {k + 1}: {f}, {n} buds, {rounds[k].total:.1f} s, seed {rounds[k].seed}")
     meta = metadata(settings, mode, [(t[0], t[1], r.total) for t, r in zip(todo, rounds)])
     vid = f"flower-{mode}-{now:%Y%m%d-%H%M%S}"

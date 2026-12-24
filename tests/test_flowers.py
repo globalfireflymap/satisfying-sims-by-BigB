@@ -56,6 +56,47 @@ class PhysicsTests(unittest.TestCase):
         self.assertAlmostEqual(fit(a, self.buds, 1, 52.345, 30).total * 30 % 1, 0, places=6)
 
 
+class MascotTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        buds = make_room(layout(disc, 60), touch_radius(60, np.ones(60)))
+        cls.r = best_round(buds, 1, 40, 30, tries=40)
+
+    def test_feelings_follow_the_story(self):
+        from flowers.mascot import mood
+        r = self.r
+        self.assertGreater(mood(r, 0)["wave"], .9)                    # says hello
+        self.assertGreater(mood(r, r.end + .8)["happy"], .9)          # celebrates
+        self.assertGreater(mood(r, r.end + 2.2)["spark"], .9)         # admires the giant flower
+        for m in r.near:
+            self.assertGreater(mood(r, m)["open"], 1.2)               # holds its breath at a near miss
+
+    def test_feelings_change_smoothly_and_loop(self):
+        from flowers.mascot import mood
+        r = self.r
+        for key in ("open", "mouth", "arms", "curve"):
+            v = np.array([mood(r, t)[key] for t in np.arange(0, r.total, 1 / 60)])
+            self.assertLess(np.abs(np.diff(v)).max(), .35, key)
+        a, b = mood(r, 0), mood(r, r.total)
+        for key in a:
+            self.assertAlmostEqual(a[key], b[key], places=3)
+
+
+class QuizTests(unittest.TestCase):
+    def test_answer_is_always_one_of_three_and_varies(self):
+        from flowers.quiz import choose
+        r, answers = best_round(layout(disc, 40), 1, 40, 30, tries=25), set()
+        for seed in range(30):
+            r.seed = seed
+            picks = choose(r)
+            self.assertEqual(list(picks), [1, 2, 3])
+            self.assertEqual(len(set(picks.values())), 3)
+            self.assertIn(r.order[-1], picks.values())
+            self.assertGreaterEqual(min(r.order.index(i) for i in picks.values()), len(r.order) // 2)
+            answers.update(k for k, i in picks.items() if i == r.order[-1])
+        self.assertEqual(answers, {1, 2, 3})
+
+
 class SizeTests(unittest.TestCase):
     def test_sizes(self):
         self.assertEqual(set(flower_sizes("medium", 50)), {1.0})
@@ -137,6 +178,10 @@ class JobTests(unittest.TestCase):
         self.assertEqual(jobs.DEFAULTS["flower_size"], "medium")
         self.assertIn("drifting_flowers: true", page)
         self.assertIs(jobs.DEFAULTS["drifting_flowers"], True)
+        self.assertIn("mascot: true", page)
+        self.assertIn("guess: true", page)
+        self.assertIn(f'guess_text: "{jobs.DEFAULTS["guess_text"]}"', page)
+        self.assertIs(jobs.DEFAULTS["mascot"], True)
         flow = (ROOT / ".github/workflows/flowers.yml").read_text(encoding="utf-8")
         self.assertIn(f"options: [next, {', '.join(jobs.FLOWERS)}]", flow)
 

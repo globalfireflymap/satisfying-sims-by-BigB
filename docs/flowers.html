@@ -32,6 +32,7 @@
   .scroll{overflow-x:auto} table{width:100%;border-collapse:collapse}
   th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--mute);font-weight:500;font-size:13px}
   td input:not([type=checkbox]){width:100%;min-width:150px} td.name{white-space:nowrap}
+  .extra{display:flex;flex-direction:column;margin-bottom:10px} .extra .hint{margin:0 0 0 26px} .extra .check{align-self:flex-start}
   .save{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;background:var(--bg);border-top:1px solid var(--line)}
 </style>
 </head>
@@ -53,6 +54,10 @@
 const FILE = "flowers/settings.json", WORKFLOW = "flowers.yml", KEY = "sims_dash";  // KEY is shared with index.html
 const FLOWERS = [["jasmine", "Jasmine"], ["rose", "Rose"], ["sunflower", "Sunflower"], ["lotus", "Lotus"], ["cherry_blossom", "Cherry Blossom"],
   ["lavender", "Lavender"], ["tulip", "Tulip"], ["dahlia", "Dahlia"], ["orchid", "Orchid"], ["hibiscus", "Hibiscus"]];
+const EXTRAS = [["guess", "Guessing game", "Three buds are numbered 1, 2 and 3, and one of them opens last. Viewers can comment their guess."],
+  ["mascot", "Flower character", "A little potted flower at the bottom left that reacts to the video."],
+  ["drifting_flowers", "Drifting flowers", "Small flowers and buds floating in the background."],
+  ["show_counter", "Bud counter", "How many buds are open, such as 42 / 100."]];
 const SIZES = [["small", "Small"], ["medium", "Medium"], ["large", "Large"], ["xlarge", "Extra large"], ["random", "Random sizes"]];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];  // 0 = Monday, like Python's weekday()
 const CATEGORIES = [["24", "Entertainment"], ["1", "Film & Animation"], ["10", "Music"], ["22", "People & Blogs"], ["23", "Comedy"], ["26", "Howto & Style"], ["27", "Education"], ["28", "Science & Technology"]];
@@ -68,6 +73,9 @@ const defaults = () => ({
   flower_size: "medium",
   show_counter: true,
   drifting_flowers: true,
+  mascot: true,
+  guess: true,
+  guess_text: "Can you guess which number will be last?",
   scheduled_runs_upload: false,
   flowers: Object.fromEntries(FLOWERS.map(([id]) => [id, { short: true, long: true, hook: "", title: "" }]))
 });
@@ -274,7 +282,7 @@ function render() {
       S.workflow && h("div", { id: "runs", class: "scroll" })),
     h("section", {}, h("h2", {}, "Short video"), h("p", { class: "hint" }, "Vertical 1080x1920, one flower. About 40 seconds, or up to 58 with more or bigger flowers."),
       h("div", { class: "grid" }, field("Buds to open", num(d.short, "buds", 40, 150), "40 to 150"), fps(d.short),
-        field("On-screen text", text(d.short, "hook", 40), "{buds} becomes the number"), time(d.short)), schedule(d.short, "Short")),
+        field("On-screen text", text(d.short, "hook", 40), "Shown when the guessing game is off. {buds} becomes the number"), time(d.short)), schedule(d.short, "Short")),
     h("section", {}, h("h2", {}, "Long video"), h("p", { class: "hint" }, "Wide 1920x1080, one chapter per round. The flowers ticked below take turns."),
       h("div", { class: "grid" }, field("Shortest, minutes", num(d.long.minutes, 0, 1, 15)), field("Longest, minutes", num(d.long.minutes, 1, 1, 15)),
         field("Fewest buds", num(d.long.buds, 0, 40, 150)), field("Most buds", num(d.long.buds, 1, 40, 150)), fps(d.long),
@@ -287,10 +295,11 @@ function render() {
       h("div", { class: "scroll" }, h("table", {}, h("tr", {}, ["Flower", "Short", "Long", "On-screen text", "YouTube title"].map(x => h("th", {}, x))),
         FLOWERS.map(([id, name]) => { const f = d.flowers[id], box = m => h("td", {}, h("input", { type: "checkbox", "aria-label": name + " in " + m + " videos", checked: f[m], onchange: e => { f[m] = e.target.checked; changed(); } }));
           return h("tr", {}, h("td", { class: "name" }, name), box("short"), box("long"), h("td", {}, text(f, "hook", 40, "Automatic", name + " on-screen text")), h("td", {}, text(f, "title", 100, "Automatic", name + " YouTube title"))); })))),
+    h("section", {}, h("h2", {}, "Extras in the video"), h("p", { class: "hint" }, "Turn each one on or off. Used for Short and Long."),
+      EXTRAS.map(([key, name, about]) => h("div", { class: "extra" }, check(name, d[key], v => { d[key] = v; if (key === "guess") $("#guess-text").disabled = !v; }), h("span", { class: "hint" }, about))),
+      field("Question for the guessing game", h("input", { id: "guess-text", value: d.guess_text, maxlength: 60, disabled: !d.guess, oninput: e => { d.guess_text = e.target.value; changed(); } }))),
     channelSection(),
-    h("section", {}, h("h2", {}, "All videos"), h("div", { class: "row" }, check("Show the bud counter", d.show_counter, v => { d.show_counter = v; }),
-      check("Little flowers drifting in the background", d.drifting_flowers, v => { d.drifting_flowers = v; }),
-      check("Upload automatic videos to YouTube", d.scheduled_runs_upload, v => { d.scheduled_runs_upload = v; })),
+    h("section", {}, h("h2", {}, "Automatic uploads"), h("div", { class: "row" },       check("Upload automatic videos to YouTube", d.scheduled_runs_upload, v => { d.scheduled_runs_upload = v; })),
       h("p", { class: "hint", style: "margin:12px 0 0" }, "This also needs Upload mode set to Upload to YouTube. With upload off, automatic videos are only kept as downloads on GitHub. Timezone and default slots are set in ", h("a", { href: "index.html" }, "Sims Studio"), ".")),
     h("div", { class: "save" }, h("button", { class: "primary", id: "save", onclick: save }, "Save flower settings"), h("span", { id: "state", class: "mute" })));
   paintSave(); paintRuns();
