@@ -67,6 +67,7 @@ const defaults = () => ({
   long: { fps: 30, minutes: [12, 15], buds: [80, 140], hook: "Which flower is your favourite?", days: [], publish_time: "" },
   flower_size: "medium",
   show_counter: true,
+  drifting_flowers: true,
   scheduled_runs_upload: false,
   flowers: Object.fromEntries(FLOWERS.map(([id]) => [id, { short: true, long: true, hook: "", title: "" }]))
 });
@@ -288,6 +289,7 @@ function render() {
           return h("tr", {}, h("td", { class: "name" }, name), box("short"), box("long"), h("td", {}, text(f, "hook", 40, "Automatic", name + " on-screen text")), h("td", {}, text(f, "title", 100, "Automatic", name + " YouTube title"))); })))),
     channelSection(),
     h("section", {}, h("h2", {}, "All videos"), h("div", { class: "row" }, check("Show the bud counter", d.show_counter, v => { d.show_counter = v; }),
+      check("Little flowers drifting in the background", d.drifting_flowers, v => { d.drifting_flowers = v; }),
       check("Upload automatic videos to YouTube", d.scheduled_runs_upload, v => { d.scheduled_runs_upload = v; })),
       h("p", { class: "hint", style: "margin:12px 0 0" }, "This also needs Upload mode set to Upload to YouTube. With upload off, automatic videos are only kept as downloads on GitHub. Timezone and default slots are set in ", h("a", { href: "index.html" }, "Sims Studio"), ".")),
     h("div", { class: "save" }, h("button", { class: "primary", id: "save", onclick: save }, "Save flower settings"), h("span", { id: "state", class: "mute" })));

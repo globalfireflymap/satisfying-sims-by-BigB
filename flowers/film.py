@@ -21,7 +21,7 @@ def back(k):  # ease-out with a little overshoot
 
 class Film:
     def __init__(self, rnd, info, scale=1.0):
-        """info: mode, flower, name, hook, counter, and for long videos number / rounds."""
+        """info: mode, flower, name, hook, counter, drifting, and for long videos number / rounds."""
         self.r, self.info, self.scale = rnd, info, scale
         self.kind = importlib.import_module("flowers." + info["flower"])
         self.long = info["mode"] == "long"
@@ -116,7 +116,7 @@ class Film:
     def stamp(self, c, kind, r, zoom, alpha=1.0):
         """Paint a ready-made flower (kind 1) or closed bud (kind 0) of radius r at the origin."""
         need = r * zoom * self.scale
-        px = next((p for p in (12, 18, 26, 38, 56, 84, 126, 190) if p >= need), 280)
+        px = next((p for p in (8, 12, 18, 26, 38, 56, 84, 126, 190) if p >= need), 280)
         if (kind, px) not in self.sprites:
             m = math.ceil(px * 1.45)
             s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 2 * m, 2 * m)
@@ -155,14 +155,9 @@ class Film:
         giant_in = smooth(E + .25, E + 1.0, t)
         lit = n / N * (1 - smooth(t_break, t_break + 1.6, t))
 
-        for x, y, sp, ph, sz, br in self.flies:       # drifting pollen, periodic so it loops
-            m = 1 + int(sp * 2)
-            px = x * self.W + 46 * math.sin(TAU * (m * t / total + ph))
-            py = ((y - t / total * m) % 1) * (self.H + 80) - 40
-            tw = .55 + .45 * math.sin(TAU * (round(6 + 9 * sp) * t / total + ph))
-            glow(c, px, py, 5 + 13 * sz, (1, .88, .6), (.15 + .4 * br) * tw)
-
         z, f = self.camera(t)
+        if self.info.get("drifting", True):
+            self.drifting(c, t, self.CX - z * f[0], self.CY - z * f[1], z * RING)
         c.save()
         c.translate(self.CX, self.CY)
         c.scale(z, z)
@@ -197,6 +192,21 @@ class Film:
                 c.paint()
         self.surf.flush()
         return self.surf
+
+    def drifting(self, c, t, cx, cy, radius):
+        """Little flowers and buds floating up in the background. Every motion is periodic, so it loops."""
+        total = self.r.total
+        for k, (x, y, sp, ph, sz, br) in enumerate(self.flies):
+            m = 1 + int(sp * 2)
+            px = x * self.W + 46 * math.sin(TAU * (m * t / total + ph))
+            py = ((y - t / total * m) % 1) * (self.H + 80) - 40
+            # faint behind the ring, so they are never mistaken for buds that still have to open
+            outside = smooth(-30, 50, math.hypot(px - cx, py - cy) - radius)
+            c.save()
+            c.translate(px, py)
+            c.rotate(TAU * (ph + (1 if k % 4 < 2 else -1) * m * t / total))
+            self.stamp(c, k % 2, (9 + 13 * sz) * (1 if k % 2 else 1.5), 1, (.35 + .40 * br) * (.14 + .86 * outside))
+            c.restore()
 
     def ring(self, c, t):
         for lw, a in ((16, .05), (8, .10), (2.6, .75)):

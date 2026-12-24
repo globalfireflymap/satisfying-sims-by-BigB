@@ -24,7 +24,7 @@ FLOWERS = {
 DEFAULTS = {
     "short": {"fps": 60, "buds": 100, "hook": "Can it open all {buds}?", "days": [], "publish_time": ""},
     "long": {"fps": 30, "minutes": [12, 15], "buds": [80, 140], "hook": "Which flower is your favourite?", "days": [], "publish_time": ""},
-    "flower_size": "medium", "show_counter": True, "scheduled_runs_upload": False, "flowers": {},
+    "flower_size": "medium", "show_counter": True, "drifting_flowers": True, "scheduled_runs_upload": False, "flowers": {},
 }
 SECRETS = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
 
@@ -163,7 +163,8 @@ def make(mode, flower="next", upload=False, preview=False, out=None, root=ROOT, 
         if mode == "short":
             hook = settings["flowers"].get(f, {}).get("hook", "").strip() or hook
         infos.append({"mode": mode, "flower": f, "name": FLOWERS[f][0], "hook": hook.replace("{buds}", str(n)),
-                      "counter": bool(settings["show_counter"]), "number": k + 1, "rounds": len(todo)})
+                      "counter": bool(settings["show_counter"]),
+                      "drifting": bool(settings["drifting_flowers"]), "number": k + 1, "rounds": len(todo)})
         log(f"  round {k + 1}: {f}, {n} buds, {rounds[k].total:.1f} s, seed {rounds[k].seed}")
     meta = metadata(settings, mode, [(t[0], t[1], r.total) for t, r in zip(todo, rounds)])
     vid = f"flower-{mode}-{now:%Y%m%d-%H%M%S}"

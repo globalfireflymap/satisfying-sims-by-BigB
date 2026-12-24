@@ -135,6 +135,8 @@ class JobTests(unittest.TestCase):
         self.assertEqual(sizes, [*SIZES, "random"])
         self.assertIn('flower_size: "medium"', page)
         self.assertEqual(jobs.DEFAULTS["flower_size"], "medium")
+        self.assertIn("drifting_flowers: true", page)
+        self.assertIs(jobs.DEFAULTS["drifting_flowers"], True)
         flow = (ROOT / ".github/workflows/flowers.yml").read_text(encoding="utf-8")
         self.assertIn(f"options: [next, {', '.join(jobs.FLOWERS)}]", flow)
 
