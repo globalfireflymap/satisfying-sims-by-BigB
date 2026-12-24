@@ -24,7 +24,7 @@ FLOWERS = {
 DEFAULTS = {
     "short": {"fps": 60, "buds": 100, "hook": "Can it open all {buds}?", "days": [], "publish_time": ""},
     "long": {"fps": 30, "minutes": [12, 15], "buds": [80, 140], "hook": "Which flower is your favourite?", "days": [], "publish_time": ""},
-    "flower_size": "medium", "show_counter": True, "drifting_flowers": True, "mascot": True,
+    "flower_size": "medium", "show_counter": True, "drifting_flowers": True, "mascot": True, "background_pad": True,
     "guess": True, "guess_text": "Can you guess which number will be last?", "scheduled_runs_upload": False, "flowers": {},
 }
 SECRETS = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
@@ -119,7 +119,8 @@ def metadata(settings, mode, rounds):
         tags = "#satisfying #flowers #asmr"
     if settings["guess"]:                       # never gives the answer away
         lines.insert(1, "Which number opens last: 1, 2 or 3? Write your guess in the comments!")
-    lines += ["", "Every note is played by the simulation itself: each bud that opens adds one to the melody.",
+    lines += ["", "The melody is played by the simulation itself: each bud that opens adds a note"
+              + (", over soft generated chords." if settings["background_pad"] else "."),
               "Made with custom Python physics. Original audio, no samples.", "", tags]
     clean = lambda s: s.replace("<", "").replace(">", "")      # YouTube rejects these
     return {"title": clean(title)[:100], "description": clean("\n".join(lines)),
@@ -168,7 +169,7 @@ def make(mode, flower="next", upload=False, preview=False, out=None, root=ROOT, 
             hook = settings["flowers"].get(f, {}).get("hook", "").strip() or hook
         infos.append({"mode": mode, "flower": f, "name": FLOWERS[f][0], "hook": hook.replace("{buds}", str(n)),
                       "counter": bool(settings["show_counter"]),
-                      "drifting": bool(settings["drifting_flowers"]), "mascot": bool(settings["mascot"]),
+                      "drifting": bool(settings["drifting_flowers"]), "mascot": bool(settings["mascot"]), "pad": bool(settings["background_pad"]),
                       "guess": settings["guess"] and (settings["guess_text"].strip() or DEFAULTS["guess_text"]), "number": k + 1, "rounds": len(todo)})
         log(f"  round {k + 1}: {f}, {n} buds, {rounds[k].total:.1f} s, seed {rounds[k].seed}")
     meta = metadata(settings, mode, [(t[0], t[1], r.total) for t, r in zip(todo, rounds)])

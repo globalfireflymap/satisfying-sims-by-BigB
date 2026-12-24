@@ -57,6 +57,7 @@ const FLOWERS = [["jasmine", "Jasmine"], ["rose", "Rose"], ["sunflower", "Sunflo
 const EXTRAS = [["guess", "Guessing game", "Three buds are numbered 1, 2 and 3, and one of them opens last. Viewers can comment their guess."],
   ["mascot", "Flower character", "A little potted flower at the bottom left that reacts to the video."],
   ["drifting_flowers", "Drifting flowers", "Small flowers and buds floating in the background."],
+  ["background_pad", "Background music", "Soft, slow chords in the flower's own key under the bud notes. Generated, so there is nothing to credit."],
   ["show_counter", "Bud counter", "How many buds are open, such as 42 / 100."]];
 const SIZES = [["small", "Small"], ["medium", "Medium"], ["large", "Large"], ["xlarge", "Extra large"], ["random", "Random sizes"]];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];  // 0 = Monday, like Python's weekday()
@@ -74,6 +75,7 @@ const defaults = () => ({
   show_counter: true,
   drifting_flowers: true,
   mascot: true,
+  background_pad: true,
   guess: true,
   guess_text: "Can you guess which number will be last?",
   scheduled_runs_upload: false,

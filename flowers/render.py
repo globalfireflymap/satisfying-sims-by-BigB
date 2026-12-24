@@ -14,6 +14,7 @@ import numpy as np
 from sims import audio
 
 from .film import Film
+from .pad import mix
 
 COLOUR = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
 _job, _film = None, (None, None)
@@ -76,6 +77,8 @@ def render(rounds, infos, out, fps, preview=False, log=print):
             for r, info in zip(rounds, infos):   # one round at a time keeps memory low
                 film = Film(r, info, .1)
                 part = audio.render_audio(film.sound(), r.total, film.kind.SCALE, film.kind.ROOT, seed=3)
+                if info.get("pad", True):
+                    part = mix(part, r.total, film.kind.SCALE, film.kind.ROOT, r.end, loop=not long)
                 w.writeframes((np.clip(part, -1, 1) * 32767).astype("<i2").tobytes())
         listing = Path(tmp) / "list.txt"
         listing.write_text("".join(f"file '{Path(t[3]).name}'\n" for t in tasks))

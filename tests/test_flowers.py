@@ -97,6 +97,31 @@ class QuizTests(unittest.TestCase):
         self.assertEqual(answers, {1, 2, 3})
 
 
+class PadTests(unittest.TestCase):
+    def test_every_pad_note_belongs_to_the_scale(self):
+        from flowers.pad import CHORDS, notes
+        from sims.theory import ROOTS, SCALES
+        for scale in CHORDS:
+            for root in ROOTS:
+                for f in sum(notes(scale, root), []):
+                    midi = 69 + 12 * np.log2(f / 440)
+                    self.assertAlmostEqual(midi, round(midi), places=6)
+                    self.assertIn((round(midi) - ROOTS[root]) % 12, SCALES[scale])
+                    self.assertTrue(55 < f < 600, f)
+
+    def test_loops_without_a_click_and_stays_under_the_melody(self):
+        from flowers.pad import mix, pad
+        p = pad(40, "pentatonic_major", "D", 34, True)
+        inside = np.abs(np.diff(p, axis=0)).max()
+        self.assertLessEqual(np.abs(p[0] - p[-1]).max(), inside * 1.1)
+        melody = np.random.default_rng(1).normal(0, .1, p.shape).astype(np.float32)
+        out = mix(melody, 40, "pentatonic_major", "D", 34, True)
+        self.assertEqual(out.shape, melody.shape)
+        self.assertLessEqual(np.abs(out).max(), .951)
+        long = pad(58, "pentatonic_minor", "A", 52, False)
+        self.assertLess(np.abs(long[:50]).max() + np.abs(long[-50:]).max(), .01)
+
+
 class SizeTests(unittest.TestCase):
     def test_sizes(self):
         self.assertEqual(set(flower_sizes("medium", 50)), {1.0})
@@ -179,6 +204,7 @@ class JobTests(unittest.TestCase):
         self.assertIn("drifting_flowers: true", page)
         self.assertIs(jobs.DEFAULTS["drifting_flowers"], True)
         self.assertIn("mascot: true", page)
+        self.assertIn("background_pad: true", page)
         self.assertIn("guess: true", page)
         self.assertIn(f'guess_text: "{jobs.DEFAULTS["guess_text"]}"', page)
         self.assertIs(jobs.DEFAULTS["mascot"], True)
