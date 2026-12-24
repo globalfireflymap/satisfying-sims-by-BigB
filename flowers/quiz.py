@@ -1,4 +1,5 @@
-"""The guessing game: three buds carry the numbers 1, 2 and 3, and one of them opens last."""
+"""Two questions for the viewers. Quiz: three buds carry the numbers 1, 2 and 3, which one opens
+last? Total: how many flowers open altogether? The answer is always one of the three choices."""
 from __future__ import annotations
 
 import math
@@ -45,6 +46,51 @@ def badge(c, x, y, size, number, a, out=0.0):
         c.set_source_rgba(1, .30, .30, .95 * a)
         c.set_line_width(size * .20)
         c.stroke()
+
+
+def total_choices(n, rng):
+    """Three close numbers, smallest first, with the true number n at a random place."""
+    a, b = rng.sample([2, 3, 4], 2)
+    first = n - rng.choice([0, a, a + b])
+    return [first, first + a, first + a + b]
+
+
+class Total:
+    """"How many flowers will open in total?" It comes after the other question, or opens the video."""
+
+    def __init__(self, film, text, choices, start):
+        self.f, self.r, self.text, self.choices, self.start = film, film.r, text, choices, start
+
+    def asking(self, t):
+        loop = 0 if self.f.long or self.start else smooth(self.r.total - .8, self.r.total - .1, t)
+        begin = smooth(self.start, self.start + .5, t) if self.start else 1
+        return begin * (1 - smooth(self.start + ASK, self.start + ASK + .6, t)) + loop
+
+    def draw(self, c, t, x, y, size, width, lines, px, py, answer_y):
+        """The question at x, y with its choices at px, py. The answer shows at answer_y at the end."""
+        ask, end = self.asking(t), self.r.end
+        told = smooth(end + .3, end + .7, t) * (1 - smooth(end + 2.7, end + 3.1, t))
+        label(c, self.text, x, y, size, ask, width=width, lines=lines)
+        self.pills(c, px, py, ask, 0)
+        self.pills(c, px, answer_y, told, told)
+
+    def pills(self, c, x, y, a, told):
+        if a <= 0:
+            return
+        for k, n in enumerate(self.choices):
+            right = n == self.f.n
+            px, h = x + (k - 1) * 138, 29 * (1 + .14 * told * right)
+            w, dim = 34 * h / 29, 1 - .62 * told * (not right)
+            if told and right:
+                glow(c, px, y, 125, GOLD, .7 * a)
+            for grow, col in ((3.5, (1, 1, 1)), (0, (.93, .62, .08) if told and right else (.42, .26, .74))):
+                c.new_path()
+                c.arc(px - w + h, y, h + grow, math.pi / 2, math.pi * 1.5)
+                c.arc(px + w - h + 22, y, h + grow, -math.pi / 2, math.pi / 2)
+                c.close_path()
+                c.set_source_rgba(*col, a * dim)
+                c.fill()
+            label(c, str(n), px + 11, y + h * .46, h * 1.28, a * dim)
 
 
 class Quiz:

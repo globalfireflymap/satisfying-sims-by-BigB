@@ -55,6 +55,7 @@ const FILE = "flowers/settings.json", WORKFLOW = "flowers.yml", KEY = "sims_dash
 const FLOWERS = [["jasmine", "Jasmine"], ["rose", "Rose"], ["sunflower", "Sunflower"], ["lotus", "Lotus"], ["cherry_blossom", "Cherry Blossom"],
   ["lavender", "Lavender"], ["tulip", "Tulip"], ["dahlia", "Dahlia"], ["orchid", "Orchid"], ["hibiscus", "Hibiscus"]];
 const EXTRAS = [["guess", "Guessing game", "Three buds are numbered 1, 2 and 3, and one of them opens last. Viewers can comment their guess."],
+  ["ask_total", "How many in total?", "Asks how many flowers will open and gives three numbers, such as 100, 102 or 105. The counter hides the total until the end, and Shorts use up to 5 buds more or fewer than you set."],
   ["mascot", "Flower character", "A little potted flower at the bottom left that reacts to the video."],
   ["drifting_flowers", "Drifting flowers", "Small flowers and buds floating in the background."],
   ["background_pad", "Background music", "Soft, slow chords in the flower's own key under the bud notes. Generated, so there is nothing to credit."],
@@ -78,6 +79,8 @@ const defaults = () => ({
   background_pad: true,
   guess: true,
   guess_text: "Can you guess which number will be last?",
+  ask_total: true,
+  total_text: "How many flowers will open in total?",
   scheduled_runs_upload: false,
   flowers: Object.fromEntries(FLOWERS.map(([id]) => [id, { short: true, long: true, hook: "", title: "" }]))
 });
@@ -284,7 +287,7 @@ function render() {
       S.workflow && h("div", { id: "runs", class: "scroll" })),
     h("section", {}, h("h2", {}, "Short video"), h("p", { class: "hint" }, "Vertical 1080x1920, one flower. About 40 seconds, or up to 58 with more or bigger flowers."),
       h("div", { class: "grid" }, field("Buds to open", num(d.short, "buds", 40, 150), "40 to 150"), fps(d.short),
-        field("On-screen text", text(d.short, "hook", 40), "Shown when the guessing game is off. {buds} becomes the number"), time(d.short)), schedule(d.short, "Short")),
+        field("On-screen text", text(d.short, "hook", 40), "Shown when both questions below are off. {buds} becomes the number"), time(d.short)), schedule(d.short, "Short")),
     h("section", {}, h("h2", {}, "Long video"), h("p", { class: "hint" }, "Wide 1920x1080, one chapter per round. The flowers ticked below take turns."),
       h("div", { class: "grid" }, field("Shortest, minutes", num(d.long.minutes, 0, 1, 15)), field("Longest, minutes", num(d.long.minutes, 1, 1, 15)),
         field("Fewest buds", num(d.long.buds, 0, 40, 150)), field("Most buds", num(d.long.buds, 1, 40, 150)), fps(d.long),
@@ -298,8 +301,9 @@ function render() {
         FLOWERS.map(([id, name]) => { const f = d.flowers[id], box = m => h("td", {}, h("input", { type: "checkbox", "aria-label": name + " in " + m + " videos", checked: f[m], onchange: e => { f[m] = e.target.checked; changed(); } }));
           return h("tr", {}, h("td", { class: "name" }, name), box("short"), box("long"), h("td", {}, text(f, "hook", 40, "Automatic", name + " on-screen text")), h("td", {}, text(f, "title", 100, "Automatic", name + " YouTube title"))); })))),
     h("section", {}, h("h2", {}, "Extras in the video"), h("p", { class: "hint" }, "Turn each one on or off. Used for Short and Long."),
-      EXTRAS.map(([key, name, about]) => h("div", { class: "extra" }, check(name, d[key], v => { d[key] = v; if (key === "guess") $("#guess-text").disabled = !v; }), h("span", { class: "hint" }, about))),
-      field("Question for the guessing game", h("input", { id: "guess-text", value: d.guess_text, maxlength: 60, disabled: !d.guess, oninput: e => { d.guess_text = e.target.value; changed(); } }))),
+      EXTRAS.map(([key, name, about]) => h("div", { class: "extra" }, check(name, d[key], v => { d[key] = v; const q = $("#" + key + "-text"); if (q) q.disabled = !v; }), h("span", { class: "hint" }, about))),
+      h("div", { class: "grid" }, [["guess", "Question for the guessing game"], ["ask_total", "Question for the total"]].map(([key, name]) => { const k = key === "guess" ? "guess_text" : "total_text";
+        return field(name, h("input", { id: key + "-text", value: d[k], maxlength: 60, disabled: !d[key], oninput: e => { d[k] = e.target.value; changed(); } })); }))),
     channelSection(),
     h("section", {}, h("h2", {}, "Automatic uploads"), h("div", { class: "row" },       check("Upload automatic videos to YouTube", d.scheduled_runs_upload, v => { d.scheduled_runs_upload = v; })),
       h("p", { class: "hint", style: "margin:12px 0 0" }, "This also needs Upload mode set to Upload to YouTube. With upload off, automatic videos are only kept as downloads on GitHub. Timezone and default slots are set in ", h("a", { href: "index.html" }, "Sims Studio"), ".")),

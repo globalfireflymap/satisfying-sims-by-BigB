@@ -9,7 +9,7 @@ import numpy as np
 from .draw import GOLD, TAU, WHITE, cairo, glow, label, petal_path
 from .mascot import Mascot
 from .physics import BALL, RING, bud_scale, smooth
-from .quiz import Quiz
+from .quiz import ASK, Quiz, Total
 
 SIZES = {"short": (1080, 1920), "long": (1920, 1080)}
 CENTRE = {"short": (540.0, 900.0), "long": (1230.0, 540.0)}
@@ -23,7 +23,8 @@ def back(k):  # ease-out with a little overshoot
 
 class Film:
     def __init__(self, rnd, info, scale=1.0):
-        """info: mode, flower, name, hook, counter, drifting, mascot, guess (the question, or empty), and for long videos number / rounds."""
+        """info: mode, flower, name, hook, counter, drifting, mascot, guess (the question, or empty),
+        total (question and three choices, or None), and for long videos number / rounds."""
         self.r, self.info, self.scale = rnd, info, scale
         self.kind = importlib.import_module("flowers." + info["flower"])
         self.long = info["mode"] == "long"
@@ -49,6 +50,10 @@ class Film:
         self.vines = self.make_vines()
         self.sprites = {}
         self.quiz = Quiz(self) if info.get("guess") else None
+        self.total = None
+        if info.get("total"):                          # one question at a time
+            before = (4.4 if self.long and info["hook"] else 0) + (ASK + .7 if self.quiz else 0)
+            self.total = Total(self, *info["total"], before)
         self.mascot = Mascot(self) if info.get("mascot", True) else None
 
     def make_bg(self):
@@ -313,8 +318,12 @@ class Film:
     def counter(self, c, x, y, size, t, n, t_break):
         if self.info["counter"]:
             pop = 1 + .12 * math.exp(-9 * (t - self.sorted[n - 1])) if n else 1
-            label(c, f"{n} / {self.n}", x, y, size * pop, 1 - smooth(t_break + .2, t_break + .7, t),
+            label(c, self.count(n), x, y, size * pop, 1 - smooth(t_break + .2, t_break + .7, t),
                   GOLD if n == self.n else WHITE)
+
+    def count(self, n):
+        """The number to guess stays hidden until every bud is open."""
+        return f"{n}" if self.total and n < self.n else f"{n} / {self.n}"
 
     def text_short(self, c, t, n, t_break):            # inside the area Shorts buttons leave free
         r, end = self.r, self.r.total
@@ -326,11 +335,14 @@ class Film:
             label(c, text, 540, 250, 80, a, GOLD)
             self.quiz.row(c, t, 540, 340, 36)
         else:
-            label(c, self.info["hook"], 540, 292, 84, 1 - smooth(4.2, 4.8, t) + again)
+            if not self.total:
+                label(c, self.info["hook"], 540, 292, 84, 1 - smooth(4.2, 4.8, t) + again)
             label(c, "Just one left...", 540, 262, 84, self.one_left(t), GOLD)
+        if self.total:
+            self.total.draw(c, t, 540, 172 if self.quiz else 236, 72, 1000, 1, 529, 248 if self.quiz else 326, 126 if self.quiz else 300)
         self.counter(c, 540, 1500, 92, t, n, t_break)
         if self.info["counter"]:
-            label(c, f"0 / {self.n}", 540, 1500, 92, again)
+            label(c, self.count(0), 540, 1500, 92, again)
 
     def text_long(self, c, t, n, t_break):             # left of the ring
         x, w = 372, 620
@@ -348,6 +360,8 @@ class Film:
         end = 3.9 if start else 6
         label(c, self.info["hook"], x, y, 52, smooth(.3, .8, t) * (1 - smooth(end, end + .5, t)), width=w, lines=2)
         label(c, "Just one left...", x, y, 60, self.one_left(t), GOLD, width=w)
+        if self.total:                                 # the choices sit right of the flower character
+            self.total.draw(c, t, x, y, 50, w, 2, 462, 806, 770)
 
     def one_left(self, t):
         r = self.r

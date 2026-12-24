@@ -122,6 +122,35 @@ class PadTests(unittest.TestCase):
         self.assertLess(np.abs(long[:50]).max() + np.abs(long[-50:]).max(), .01)
 
 
+class TotalTests(unittest.TestCase):
+    def test_choices(self):
+        import random
+        from flowers.quiz import total_choices
+        places = set()
+        for seed in range(60):
+            c = total_choices(100, random.Random(seed))
+            self.assertEqual((len(set(c)), c), (3, sorted(c)))
+            self.assertIn(100, c)
+            self.assertLessEqual(c[2] - c[0], 7)
+            places.add(c.index(100))
+        self.assertEqual(places, {0, 1, 2})
+
+    def test_number_varies_and_is_never_given_away(self):
+        s = copy.deepcopy(jobs.DEFAULTS)
+        counts = {jobs.plan(s, "short", "rose", seed)[0][1] for seed in range(80)}
+        self.assertEqual(counts, set(range(95, 106)))
+        for guess in (True, False):
+            s["guess"] = guess
+            meta = jobs.metadata(s, "short", [("rose", 102, 40)], [100, 102, 105])
+            text = meta["title"] + meta["description"]
+            self.assertEqual(text.count("102"), text.count("105"))
+            self.assertIn("100, 102 or 105?", meta["description"])
+        self.assertNotIn(" buds\n", jobs.metadata(s, "long", [("rose", 91, 50)] * 3)["description"].split("Rounds:")[1])
+        s["ask_total"] = False
+        self.assertEqual(jobs.plan(s, "short", "rose", 5)[0][1], 100)
+        self.assertIn("All 100 Roses", jobs.metadata(s, "short", [("rose", 100, 40)])["title"])
+
+
 class SizeTests(unittest.TestCase):
     def test_sizes(self):
         self.assertEqual(set(flower_sizes("medium", 50)), {1.0})
@@ -204,6 +233,8 @@ class JobTests(unittest.TestCase):
         self.assertIn("drifting_flowers: true", page)
         self.assertIs(jobs.DEFAULTS["drifting_flowers"], True)
         self.assertIn("mascot: true", page)
+        self.assertIn("ask_total: true", page)
+        self.assertIn(f'total_text: "{jobs.DEFAULTS["total_text"]}"', page)
         self.assertIn("background_pad: true", page)
         self.assertIn("guess: true", page)
         self.assertIn(f'guess_text: "{jobs.DEFAULTS["guess_text"]}"', page)

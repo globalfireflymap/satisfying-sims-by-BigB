@@ -25,7 +25,8 @@ DEFAULTS = {
     "short": {"fps": 60, "buds": 100, "hook": "Can it open all {buds}?", "days": [], "publish_time": ""},
     "long": {"fps": 30, "minutes": [12, 15], "buds": [80, 140], "hook": "Which flower is your favourite?", "days": [], "publish_time": ""},
     "flower_size": "medium", "show_counter": True, "drifting_flowers": True, "mascot": True, "background_pad": True,
-    "guess": True, "guess_text": "Can you guess which number will be last?", "scheduled_runs_upload": False, "flowers": {},
+    "guess": True, "guess_text": "Can you guess which number will be last?",
+    "ask_total": True, "total_text": "How many flowers will open in total?", "scheduled_runs_upload": False, "flowers": {},
 }
 SECRETS = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
 
@@ -68,6 +69,8 @@ def plan(settings, mode, flower, seed):
     """What each round is: (flower, buds, seconds, seed)."""
     if mode == "short":
         n = int(settings["short"]["buds"])
+        if settings["ask_total"]:               # always the same number would be easy to guess
+            n = min(150, max(40, n + random.Random(seed).randint(-5, 5)))
         # many or big flowers need a little longer, or the balls would have to rush
         extra = {"large": 4, "xlarge": 8}.get(settings["flower_size"], 0)
         return [(flower, n, 40 + max(0, n - 100) * .2 + extra, seed)]
@@ -94,16 +97,20 @@ def _make_round(job):
     return best_round(buds, seed, seconds, fps, sizes=sizes)
 
 
-def metadata(settings, mode, rounds):
-    """rounds: list of (flower, buds, seconds)."""
+def metadata(settings, mode, rounds, choices=None):
+    """rounds: list of (flower, buds, seconds); choices: the three numbers of a Short's total question."""
     flower, n, _ = rounds[0]
     total = sum(r[1] for r in rounds)
     names = [FLOWERS[f][0] for f in dict.fromkeys(r[0] for r in rounds)]
     if mode == "short":
         own = settings["flowers"].get(flower, {}).get("title", "").strip()
+        asked = choices and "{}, {} Or {}?".format(*choices)
         title = own or (f"Guess Which {FLOWERS[flower][0]} Opens Last: 1, 2 Or 3?" if settings["guess"]
+                        else f"How Many {FLOWERS[flower][1]} Will Open: {asked}" if asked
                         else f"Can One Ball Open All {n} {FLOWERS[flower][1]}?")
-        lines = [f"One glowing ball, {n} closed buds. Will it open every one of them?"]
+        lines = [f"One glowing ball, {'a ring full of' if asked else n} closed buds. Will it open every one of them?"]
+        if asked:
+            lines.append(f"How many flowers open in total: {asked.replace('Or', 'or')} Write your guess in the comments!")
         tags = "#shorts #satisfying #flowers"
     else:
         listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
@@ -114,7 +121,7 @@ def metadata(settings, mode, rounds):
             lines += ["", "Rounds:"]
             t = 0.0
             for k, (f, b, s) in enumerate(rounds):
-                lines.append(f"{int(t) // 60}:{int(t) % 60:02d} Round {k + 1} - {FLOWERS[f][0]}, {b} buds")
+                lines.append(f"{int(t) // 60}:{int(t) % 60:02d} Round {k + 1} - {FLOWERS[f][0]}" + ("" if settings["ask_total"] else f", {b} buds"))
                 t += s
         tags = "#satisfying #flowers #asmr"
     if settings["guess"]:                       # never gives the answer away
@@ -159,6 +166,7 @@ def make(mode, flower="next", upload=False, preview=False, out=None, root=ROOT, 
         raise SystemExit(f"Unknown flower size '{size}' in flowers/settings.json.")
     todo = plan(settings, mode, flower, seed)
     log(f"{mode}: {len(todo)} round(s), {size} flowers, choosing the best simulations ...")
+    from .quiz import total_choices
     from .render import render, workers
     with mp.Pool(min(workers(), len(todo))) as pool:
         rounds = pool.map(_make_round, [(*t, fps, size) for t in todo], chunksize=1)
@@ -167,12 +175,16 @@ def make(mode, flower="next", upload=False, preview=False, out=None, root=ROOT, 
         hook = settings[mode]["hook"] if k == 0 else ""       # long videos show it once
         if mode == "short":
             hook = settings["flowers"].get(f, {}).get("hook", "").strip() or hook
-        infos.append({"mode": mode, "flower": f, "name": FLOWERS[f][0], "hook": hook.replace("{buds}", str(n)),
+        total = None
+        if settings["ask_total"]:
+            total = (settings["total_text"].strip() or DEFAULTS["total_text"], total_choices(n, random.Random(seed + k)))
+        infos.append({"mode": mode, "flower": f, "name": FLOWERS[f][0], "hook": hook.replace("{buds}", "???" if total else str(n)), "total": total,
                       "counter": bool(settings["show_counter"]),
                       "drifting": bool(settings["drifting_flowers"]), "mascot": bool(settings["mascot"]), "pad": bool(settings["background_pad"]),
                       "guess": settings["guess"] and (settings["guess_text"].strip() or DEFAULTS["guess_text"]), "number": k + 1, "rounds": len(todo)})
         log(f"  round {k + 1}: {f}, {n} buds, {rounds[k].total:.1f} s, seed {rounds[k].seed}")
-    meta = metadata(settings, mode, [(t[0], t[1], r.total) for t, r in zip(todo, rounds)])
+    meta = metadata(settings, mode, [(t[0], t[1], r.total) for t, r in zip(todo, rounds)],
+                    infos[0]["total"][1] if mode == "short" and infos[0]["total"] else None)
     vid = f"flower-{mode}-{now:%Y%m%d-%H%M%S}"
     out = Path(out) if out else root / "out" / f"{vid}.mp4"
     out.parent.mkdir(parents=True, exist_ok=True)
