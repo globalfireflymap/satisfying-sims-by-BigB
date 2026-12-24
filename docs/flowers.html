@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowers - video settings</title>
+<style>
+  :root{color-scheme:dark;--bg:#0e1020;--panel:#171a30;--panel2:#1f2340;--line:#2c3157;--text:#e8eaf6;--mute:#a0a6c8;--acc:#52e0ff;--ok:#5be39b;--warn:#ffcf5c;--bad:#ff8080}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+  h1{font-size:17px;margin:0 8px 0 0} h2{font-size:16px;margin:0 0 4px}
+  a{color:var(--acc)}
+  main{padding:16px;max-width:960px;margin:0 auto}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  input,select,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+  input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+  button{cursor:pointer} button:hover:not(:disabled){border-color:var(--acc)}
+  button.primary{background:var(--acc);color:#04121a;border-color:var(--acc);font-weight:600}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .hint{color:var(--mute);font-size:13px;margin:0 0 12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:start}
+  .field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)} .field input,.field select{width:100%;font-size:15px}
+  .check{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+  .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+  .row+.row,.grid+.row,.row+.grid{margin-top:12px}
+  .msg{padding:10px 12px;border-radius:8px;margin-bottom:14px;background:var(--panel2);border:1px solid var(--line);overflow-wrap:anywhere}
+  .msg.err{border-color:var(--bad);color:var(--bad)} .msg.ok{border-color:var(--ok);color:var(--ok)} .msg.warn{border-color:var(--warn);color:var(--warn)}
+  #msg{position:sticky;top:8px;z-index:5}
+  .scroll{overflow-x:auto} table{width:100%;border-collapse:collapse}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--mute);font-weight:500;font-size:13px}
+  td input:not([type=checkbox]){width:100%;min-width:150px} td.name{white-space:nowrap}
+  .save{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;background:var(--bg);border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Flowers</h1>
+  <a href="index.html">Sims Studio</a>
+  <input id="repo" placeholder="owner/repo" aria-label="Repository" size="30">
+  <input id="branch" value="main" aria-label="Branch" size="7">
+  <input id="token" type="password" placeholder="GitHub token" aria-label="GitHub token" size="18" autocomplete="off">
+  <button id="connect" class="primary">Connect</button>
+  <button id="forget">Forget token</button>
+</header>
+<main><div id="msg" role="status" aria-live="polite"></div><div id="app"></div></main>
+<script>
+"use strict";
+const FILE = "flowers/settings.json", WORKFLOW = "flowers.yml", KEY = "sims_dash";  // KEY is shared with index.html
+const FLOWERS = [["jasmine", "Jasmine"], ["rose", "Rose"], ["sunflower", "Sunflower"], ["lotus", "Lotus"], ["cherry_blossom", "Cherry Blossom"],
+  ["lavender", "Lavender"], ["tulip", "Tulip"], ["dahlia", "Dahlia"], ["orchid", "Orchid"], ["hibiscus", "Hibiscus"]];
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];  // 0 = Monday, like Python's weekday()
+const defaults = () => ({
+  version: 1,
+  short: { fps: 60, buds: 100, hook: "Can it open all {buds}?", days: [], publish_time: "" },
+  long: { fps: 30, minutes: [12, 15], buds: [80, 140], hook: "Which flower is your favourite?", days: [], publish_time: "" },
+  show_counter: true,
+  scheduled_runs_upload: false,
+  flowers: Object.fromEntries(FLOWERS.map(([id]) => [id, { short: true, long: true, hook: "", title: "" }]))
+});
+const S = { repo: "", branch: "main", token: "", data: null, sha: null, config: {}, dirty: false, workflow: null, runs: [] };
+const $ = s => document.querySelector(s);
+
+function h(tag, props, ...kids) {  // text is always added as text, never as HTML
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value") el.value = v;
+    else if (v === true) el.setAttribute(k, "");
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  el.append(...kids.flat().filter(k => k != null && k !== false));
+  return el;
+}
+function say(text, kind = "ok") { $("#msg").replaceChildren(...(text ? [h("div", { class: "msg " + kind }, text)] : [])); }
+
+async function gh(path, opts = {}) {
+  const r = await fetch("https://api.github.com/repos/" + S.repo + path, { cache: "no-store", ...opts, headers: {
+    Accept: "application/vnd.github+json", Authorization: "Bearer " + S.token, "X-GitHub-Api-Version": "2022-11-28" } });
+  if (!r.ok) {
+    let m = ""; try { m = (await r.json()).message; } catch (e) { /* no JSON body */ }
+    throw Object.assign(new Error(r.status + " " + m), { status: r.status });
+  }
+  return r.status === 204 ? null : r.json().catch(() => null);
+}
+const orNull = p => p.catch(e => { if (e.status === 404) return null; throw e; });
+const decode = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0))));
+const encode = o => { let b = ""; new TextEncoder().encode(JSON.stringify(o, null, 2) + "\n").forEach(x => b += String.fromCharCode(x)); return btoa(b); };
+const readFile = p => gh("/contents/" + p + "?ref=" + encodeURIComponent(S.branch));
+function merge(base, saved) {  // saved values win; anything missing gets its default
+  for (const [k, v] of Object.entries(saved || {}))
+    base[k] = v && typeof v === "object" && !Array.isArray(v) && base[k] ? merge(base[k], v) : v;
+  return base;
+}
+
+async function connect() {
+  if (S.dirty && !confirm("Discard your unsaved changes and reload?")) return;
+  S.repo = $("#repo").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/(\.git)?\/*$/, "");
+  S.branch = $("#branch").value.trim() || "main"; S.token = $("#token").value.trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(S.repo) || !S.token) return say("Enter the repo as owner/name, and a token.", "err");
+  say("Loading...", "");
+  try {
+    await gh("");  // a clear error if the repo or token is wrong, before treating a 404 as "no file yet"
+    const [f, c, w] = await Promise.all([orNull(readFile(FILE)), orNull(readFile("config.json")), orNull(gh("/actions/workflows/" + WORKFLOW))]);
+    S.data = merge(defaults(), f && decode(f.content)); S.sha = f && f.sha; S.config = c ? decode(c.content) : {};
+    S.workflow = w; S.dirty = false; S.runs = [];
+    localStorage.setItem(KEY, JSON.stringify({ repo: S.repo, branch: S.branch, token: S.token }));
+    render();
+    say("Connected to " + S.repo + (f ? "." : ". No saved flower settings yet, so these are the defaults."));
+    if (w) loadRuns();
+  } catch (e) {
+    S.data = null; S.dirty = false; render();
+    say("Could not connect: " + e.message + ". Check the repo name, the token's access to it, and its expiry date.", "err");
+  }
+}
+function problem() {
+  const d = S.data, int = (n, a, b) => Number.isInteger(n) && n >= a && n <= b, [lo, hi] = d.long.minutes, [b0, b1] = d.long.buds;
+  if (!int(d.short.buds, 40, 150)) return "Short: buds must be a whole number from 40 to 150.";
+  if (!(lo >= 1 && hi <= 15 && lo < hi)) return "Long: minutes must be between 1 and 15, with the minimum below the maximum.";
+  if (!int(b0, 40, 150) || !int(b1, 40, 150) || b0 > b1) return "Long: buds must be whole numbers from 40 to 150, smallest first.";
+  for (const m of ["short", "long"])
+    if (!FLOWERS.some(([id]) => d.flowers[id][m])) return "Choose at least one flower for " + m + " videos.";
+  return "";
+}
+async function save() {
+  const bad = problem(); if (bad) return say(bad, "err");
+  const btn = $("#save"), sent = JSON.stringify(S.data); btn.disabled = true;
+  try {
+    const r = await gh("/contents/" + FILE, { method: "PUT", body: JSON.stringify({ message: "flowers: update settings", branch: S.branch,
+      content: encode(S.data), ...(S.sha ? { sha: S.sha } : {}) }) });
+    S.sha = r.content.sha; S.dirty = JSON.stringify(S.data) !== sent;
+    say("Settings saved to " + FILE + ".");
+  } catch (e) {
+    say(e.status === 409 || e.status === 422 ? "Not saved: the settings changed on GitHub since you opened this page. Note your edits, then press Connect to load the latest."
+      : e.status === 403 ? "Not saved: the token needs Contents: read and write." : "Not saved: " + e.message, "err");
+  }
+  paintSave();
+}
+function changed() { S.dirty = true; paintSave(); }
+function paintSave() { const b = $("#save"); if (b) { b.disabled = !S.dirty; $("#state").textContent = S.dirty ? "You have unsaved changes." : "No unsaved changes."; $("#run").disabled = !S.workflow || S.dirty; } }
+
+async function run() {
+  const inputs = { mode: $("#r-mode").value, flower: $("#r-flower").value, upload: String($("#r-upload").checked) };
+  if (inputs.mode === "long") inputs.flower = "next";
+  if (inputs.upload === "true" && !confirm("Make this video and schedule it on YouTube?")) return;
+  $("#run").disabled = true;
+  try {
+    await gh("/actions/workflows/" + WORKFLOW + "/dispatches", { method: "POST", body: JSON.stringify({ ref: S.branch, inputs }) });
+    say("Started. It appears under Recent runs in a few seconds."); setTimeout(loadRuns, 6000);
+  } catch (e) { say(e.status === 403 ? "Not started: the token needs Actions: read and write." : "Not started: " + e.message, "err"); }
+  paintSave();
+}
+async function loadRuns() {
+  try { S.runs = (await gh("/actions/workflows/" + WORKFLOW + "/runs?per_page=6")).workflow_runs; paintRuns(); }
+  catch (e) { say("Could not load runs: " + e.message, "err"); }
+}
+function paintRuns() {
+  const box = $("#runs"); if (!box) return;
+  box.replaceChildren(S.runs.length ? h("table", {}, h("tr", {}, ["Started", "Result", ""].map(x => h("th", {}, x))), S.runs.map(r => h("tr", {},
+    h("td", {}, new Date(r.created_at).toLocaleString()), h("td", {}, (r.conclusion || r.status).replace(/_/g, " ")),
+    h("td", {}, h("a", { href: r.html_url, target: "_blank", rel: "noopener" }, "Open run and download"))))) : h("p", { class: "hint" }, "No runs yet."));
+}
+
+/* ---------- form pieces ---------- */
+const field = (label, el, hint) => h("label", { class: "field" }, label, el, hint && h("span", {}, hint));
+const check = (label, on, set, id) => h("label", { class: "check" }, h("input", { type: "checkbox", id, checked: on, onchange: e => set && (set(e.target.checked), changed()) }), label);
+const num = (o, k, min, max) => h("input", { type: "number", min, max, value: o[k], oninput: e => { o[k] = e.target.value === "" ? null : +e.target.value; changed(); } });
+const text = (o, k, max, ph, label) => h("input", { value: o[k], maxlength: max, placeholder: ph, "aria-label": label, oninput: e => { o[k] = e.target.value; changed(); } });
+const select = (list, cur, set, id) => h("select", { id, onchange: e => set && set(e.target.value) }, list.map(([v, l]) => h("option", { value: v, selected: String(v) === String(cur) }, l)));
+function schedule(o, name) {
+  return h("div", { class: "row", role: "group", "aria-label": name + " days" }, h("span", {}, "Make one automatically on:"),
+    DAYS.map((d, i) => check(d, o.days.includes(i), on => { o.days = on ? [...o.days, i].sort() : o.days.filter(x => x !== i); })));
+}
+const time = o => field("Publish time", h("input", { type: "time", value: o.publish_time, oninput: e => { o.publish_time = e.target.value; changed(); } }),
+  "Audience time (" + (S.config.timezone || "America/New_York") + "). Empty = next free slot" + (S.config.slots ? ", " + S.config.slots.join(", ") : ""));
+const fps = o => field("Smoothness", select([[30, "30 fps (faster render)"], [60, "60 fps (smoother)"]], o.fps, v => { o.fps = +v; changed(); }));
+
+function render() {
+  const app = $("#app"), d = S.data;
+  if (!d) return app.replaceChildren(h("section", {}, h("h2", {}, "Connect to your repo"),
+    h("p", { class: "hint" }, "Create a fine-grained GitHub token for this one repo with Contents: read and write, and Actions: read and write. It is stored only in this browser."),
+    h("a", { href: "https://github.com/settings/personal-access-tokens/new", target: "_blank", rel: "noopener" }, "Create a token on GitHub")));
+  const mode = select([["short", "Short"], ["long", "Long"]], "short", v => { $("#r-flower").disabled = v === "long"; }, "r-mode");
+  app.replaceChildren(
+    h("section", {}, h("h2", {}, "Make a video now"),
+      S.workflow ? h("p", { class: "hint" }, "Uses the saved settings, so save your changes first. Long videos use every flower ticked for Long.")
+        : h("div", { class: "msg warn" }, "The flower renderer (.github/workflows/" + WORKFLOW + ") is not in this repo yet. You can save settings now; this button turns on once it is added."),
+      h("div", { class: "row" }, field("Type", mode), field("Flower", select([["next", "Next in the list"], ...FLOWERS], "next", null, "r-flower")),
+        check("Schedule on YouTube", false, null, "r-upload"), h("button", { class: "primary", id: "run", onclick: run }, "Make video")),
+      S.workflow && h("div", { class: "row" }, h("b", {}, "Recent runs"), h("button", { onclick: loadRuns }, "Refresh")),
+      S.workflow && h("div", { id: "runs", class: "scroll" })),
+    h("section", {}, h("h2", {}, "Short video"), h("p", { class: "hint" }, "Vertical 1080x1920, about 40 seconds, one flower."),
+      h("div", { class: "grid" }, field("Buds to open", num(d.short, "buds", 40, 150), "40 to 150"), fps(d.short),
+        field("On-screen text", text(d.short, "hook", 40), "{buds} becomes the number"), time(d.short)), schedule(d.short, "Short")),
+    h("section", {}, h("h2", {}, "Long video"), h("p", { class: "hint" }, "Wide 1920x1080, one chapter per flower."),
+      h("div", { class: "grid" }, field("Shortest, minutes", num(d.long.minutes, 0, 1, 15)), field("Longest, minutes", num(d.long.minutes, 1, 1, 15)),
+        field("Fewest buds", num(d.long.buds, 0, 40, 150)), field("Most buds", num(d.long.buds, 1, 40, 150)), fps(d.long),
+        field("Opening text", text(d.long, "hook", 60)), time(d.long)), schedule(d.long, "Long")),
+    h("section", {}, h("h2", {}, "Flowers"), h("p", { class: "hint" }, "Tick where each flower is used. Its own text and title apply to its Short; leave them empty for the automatic ones."),
+      h("div", { class: "scroll" }, h("table", {}, h("tr", {}, ["Flower", "Short", "Long", "On-screen text", "YouTube title"].map(x => h("th", {}, x))),
+        FLOWERS.map(([id, name]) => { const f = d.flowers[id], box = m => h("td", {}, h("input", { type: "checkbox", "aria-label": name + " in " + m + " videos", checked: f[m], onchange: e => { f[m] = e.target.checked; changed(); } }));
+          return h("tr", {}, h("td", { class: "name" }, name), box("short"), box("long"), h("td", {}, text(f, "hook", 40, "Automatic", name + " on-screen text")), h("td", {}, text(f, "title", 100, "Automatic", name + " YouTube title"))); })))),
+    h("section", {}, h("h2", {}, "All videos"), h("div", { class: "row" }, check("Show the bud counter", d.show_counter, v => { d.show_counter = v; }),
+      check("Upload automatic videos to YouTube", d.scheduled_runs_upload, v => { d.scheduled_runs_upload = v; })),
+      h("p", { class: "hint", style: "margin:12px 0 0" }, "With upload off, automatic videos are only kept as downloads on GitHub. Made for kids, timezone and default slots are shared with ", h("a", { href: "index.html" }, "Sims Studio"), ".")),
+    h("div", { class: "save" }, h("button", { class: "primary", id: "save", onclick: save }, "Save settings"), h("span", { id: "state", class: "mute" })));
+  paintSave(); paintRuns();
+}
+
+window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+$("#connect").addEventListener("click", connect);
+$("#token").addEventListener("keydown", e => { if (e.key === "Enter") connect(); });
+$("#forget").addEventListener("click", () => {
+  if (S.dirty && !confirm("Discard your unsaved changes?")) return;
+  localStorage.removeItem(KEY); $("#token").value = ""; Object.assign(S, { token: "", data: null, dirty: false }); render(); say("Token removed from this browser.");
+});
+let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* start fresh */ }
+const pages = /^([\w-]+)\.github\.io$/.exec(location.hostname), project = location.pathname.split("/")[1];
+$("#repo").value = saved?.repo || (pages && project ? pages[1] + "/" + project : "globalfireflymap/satisfying-sims-by-BigB");
+$("#branch").value = saved?.branch || "main"; $("#token").value = saved?.token || "";
+render(); if (saved?.token) connect();
+</script>
+</body>
+</html>

@@ -4,3 +4,5 @@ out/*.mp4
 out/*.wav
 client_secret*.json
 .env
+
+flowers/*.mp4
