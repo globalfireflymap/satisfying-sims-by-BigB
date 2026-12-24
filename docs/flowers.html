@@ -23,6 +23,7 @@
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:start}
   .field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)} .field input,.field select{width:100%;font-size:15px}
   .check{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+  #youtube button.primary{margin-top:14px}
   .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
   .row+.row,.grid+.row,.row+.grid{margin-top:12px}
   .msg{padding:10px 12px;border-radius:8px;margin-bottom:14px;background:var(--panel2);border:1px solid var(--line);overflow-wrap:anywhere}
@@ -46,6 +47,8 @@
   <button id="forget">Forget token</button>
 </header>
 <main><div id="msg" role="status" aria-live="polite"></div><div id="app"></div></main>
+<script src="vendor/nacl.min.js"></script>
+<script src="vendor/sealedbox.web.js"></script>
 <script>
 "use strict";
 const FILE = "flowers/settings.json", WORKFLOW = "flowers.yml", KEY = "sims_dash";  // KEY is shared with index.html
@@ -55,6 +58,8 @@ const READY = new Set(["jasmine", "rose"]);  // flowers that can be drawn; same 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];  // 0 = Monday, like Python's weekday()
 const CATEGORIES = [["24", "Entertainment"], ["1", "Film & Animation"], ["10", "Music"], ["22", "People & Blogs"], ["23", "Comedy"], ["26", "Howto & Style"], ["27", "Education"], ["28", "Science & Technology"]];
 const LANGS = [["en", "English"], ["en-US", "English (US)"], ["en-GB", "English (UK)"], ["ar", "Arabic"], ["fr", "French"], ["de", "German"], ["hi", "Hindi"], ["pt", "Portuguese"], ["es", "Spanish"], ["ur", "Urdu"]];
+const SECRETS = [["YT_CLIENT_ID", "Ends with .apps.googleusercontent.com"], ["YT_CLIENT_SECRET", "From the same Google Cloud client"],
+  ["YT_REFRESH_TOKEN", "Printed by tools/get_refresh_token.py. This one decides the channel."]];
 const channelOf = c => ({ channel_name: c.channel_name === "Your Channel Name" ? "" : c.channel_name || "", category_id: String(c.category_id || "24"),
   default_language: c.default_language || "en", upload_mode: c.upload_mode || "api", made_for_kids: !!c.made_for_kids });  // the config.json keys this page edits
 const defaults = () => ({
@@ -114,7 +119,7 @@ async function connect() {
     localStorage.setItem(KEY, JSON.stringify({ repo: S.repo, branch: S.branch, token: S.token }));
     render();
     say("Connected to " + S.repo + (f ? "." : ". No saved flower settings yet, so these are the defaults."));
-    if (w) loadRuns();
+    loadSecrets(); if (w) loadRuns();
   } catch (e) {
     S.data = null; S.dirty = S.channelDirty = false; render();
     say("Could not connect: " + e.message + ". Check the repo name, the token's access to it, and its expiry date.", "err");
@@ -157,6 +162,39 @@ async function saveChannel() {
       : e.status === 409 || e.status === 422 ? "Not saved: GitHub was updated at the same moment. Press Save channel settings again." : "Not saved: " + e.message, "err");
   }
   paintSave();
+}
+/* YouTube secrets: encrypted here with the repo's public key, so only GitHub Actions can read them.
+   They are never put in S, localStorage or a file. */
+const NEEDS = "the token needs the Secrets: read and write permission. Edit it on GitHub, then press Connect.";
+async function loadSecrets() {
+  let found = null, note = "";
+  try { found = new Map((await gh("/actions/secrets?per_page=100")).secrets.map(x => [x.name, x.updated_at])); }
+  catch (e) { note = e.status === 403 || e.status === 404 ? "Can't check or save secrets: " + NEEDS : "Could not check secrets: " + e.message; }
+  if (!$("#secret-note")) return;
+  $("#secret-note").textContent = note;
+  for (const [name] of SECRETS)
+    $("#state-" + name).textContent = !found ? "Unknown" : found.has(name) ? "Saved on GitHub, " + new Date(found.get(name)).toLocaleDateString() : "Not set";
+}
+async function saveSecrets() {
+  const filled = SECRETS.map(([name]) => [name, $("#" + name).value.trim()]).filter(([, v]) => v);
+  if (!filled.length) return say("Fill in at least one YouTube secret first.", "err");
+  for (const [name, v] of filled) {
+    if (/\s/.test(v)) return say(name + " contains a space or line break. Copy only the value.", "err");
+    if (name === "YT_CLIENT_ID" && !v.endsWith(".apps.googleusercontent.com")) return say("YT_CLIENT_ID should end with .apps.googleusercontent.com.", "err");
+  }
+  const btn = $("#save-secrets"), done = []; btn.disabled = true;
+  try {
+    const key = await gh("/actions/secrets/public-key"), pk = Uint8Array.from(atob(key.key), c => c.charCodeAt(0));
+    for (const [name, v] of filled) {
+      const box = sealedBox.seal(new TextEncoder().encode(v), pk);
+      await gh("/actions/secrets/" + name, { method: "PUT", body: JSON.stringify({ encrypted_value: btoa(String.fromCharCode(...box)), key_id: key.key_id }) });
+      $("#" + name).value = ""; done.push(name);
+    }
+    say("Saved to GitHub Secrets: " + done.join(", ") + ".");
+  } catch (e) {
+    say((done.length ? "Saved " + done.join(", ") + ", but not the rest: " : "Not saved: ") + (e.status === 403 || e.status === 404 ? NEEDS : e.message), "err");
+  }
+  btn.disabled = false; loadSecrets();
 }
 function changed() { S.dirty = true; paintSave(); }
 function paintSave() { const b = $("#save"); if (b) { b.disabled = !S.dirty; $("#state").textContent = S.dirty ? "You have unsaved flower changes." : "No unsaved flower changes."; $("#save-channel").disabled = !S.channelDirty; $("#run").disabled = !S.workflow || S.dirty || S.channelDirty; } }
@@ -201,7 +239,7 @@ function channelSection() {
   const c = S.channel, set = (k, v) => { c[k] = v; S.channelDirty = true; paintSave(); };
   const pick = (list, k) => select(list.some(([v]) => v === c[k]) ? list : [[c[k], c[k]], ...list], c[k], v => set(k, v));
   const link = (href, label) => h("a", { href, target: "_blank", rel: "noopener" }, label);
-  return h("section", {}, h("h2", {}, "YouTube channel"), h("p", { class: "hint" }, "Used by the flower videos and the daily Sims Studio videos."),
+  return h("section", { id: "youtube" }, h("h2", {}, "YouTube channel"), h("p", { class: "hint" }, "Used by the flower videos and the daily Sims Studio videos."),
     h("div", { class: "grid" },
       field("Channel name", h("input", { value: c.channel_name, maxlength: 100, oninput: e => set("channel_name", e.target.value) }), "A label for you. It does not choose the channel."),
       field("Category", pick(CATEGORIES, "category_id")),
@@ -209,15 +247,20 @@ function channelSection() {
       field("Upload mode", pick([["artifact", "Download only"], ["api", "Upload to YouTube"]], "upload_mode"), "Download only: you upload from GitHub yourself, within 7 days.")),
     h("div", { class: "row" }, h("label", { class: "check" }, h("input", { type: "checkbox", checked: c.made_for_kids, onchange: e => set("made_for_kids", e.target.checked) }), "Made for kids"),
       link("https://support.google.com/youtube/answer/9528076", "How to decide")),
-    h("p", { class: "hint", style: "margin:12px 0" }, "The channel is the one you signed in to when creating YT_REFRESH_TOKEN. Keep YT_CLIENT_ID, YT_CLIENT_SECRET and YT_REFRESH_TOKEN in ",
-      link("https://github.com/" + S.repo + "/settings/secrets/actions", "GitHub Secrets"), ", never on this page."),
-    h("button", { class: "primary", id: "save-channel", onclick: saveChannel }, "Save channel settings"));
+    h("button", { class: "primary", id: "save-channel", onclick: saveChannel }, "Save channel settings"),
+    h("h2", { style: "margin-top:22px" }, "YouTube connection"),
+    h("p", { class: "hint" }, "Videos go to the channel you signed in to when creating YT_REFRESH_TOKEN. These values are encrypted in your browser and go straight to ",
+      link("https://github.com/" + S.repo + "/settings/secrets/actions", "GitHub Secrets"), ". They are not kept on this page, and GitHub never shows them again. Leave a box empty to keep its saved value."),
+    h("div", { class: "grid" }, SECRETS.map(([name, hint]) => h("label", { class: "field" }, name,
+      h("input", { id: name, type: "password", autocomplete: "new-password", spellcheck: "false" }), h("span", {}, hint), h("b", { id: "state-" + name }, "Checking...")))),
+    h("p", { class: "hint", id: "secret-note", style: "margin:12px 0;color:var(--warn)" }),
+    h("button", { class: "primary", id: "save-secrets", onclick: saveSecrets }, "Save to GitHub Secrets"));
 }
 
 function render() {
   const app = $("#app"), d = S.data;
   if (!d) return app.replaceChildren(h("section", {}, h("h2", {}, "Connect to your repo"),
-    h("p", { class: "hint" }, "Create a fine-grained GitHub token for this one repo with Contents: read and write, and Actions: read and write. It is stored only in this browser."),
+    h("p", { class: "hint" }, "Create a fine-grained GitHub token for this one repo with Contents: read and write, Actions: read and write, and Secrets: read and write. It is stored only in this browser."),
     h("a", { href: "https://github.com/settings/personal-access-tokens/new", target: "_blank", rel: "noopener" }, "Create a token on GitHub")));
   const mode = select([["short", "Short"], ["long", "Long"]], "short", v => { $("#r-flower").disabled = v === "long"; }, "r-mode");
   app.replaceChildren(
