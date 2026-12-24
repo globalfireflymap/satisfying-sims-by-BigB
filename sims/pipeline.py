@@ -81,6 +81,9 @@ def run_next(root: Path, count: int | None = None, dry_run: bool = False, mode: 
         # times picked by hand for other queued videos are reserved too
         taken += [i["publish_at"] for i in queue["items"]
                   if i is not spec and i.get("status") == "queued" and i.get("publish_at")]
+        # and so are the times of flower videos, which keep their own history
+        taken += [v["publish_at"] for v in load_json(root / "state" / "flowers.json", {"videos": []})["videos"]
+                  if v.get("publish_at")]
         slot = pick_slot(cfg, now, taken, spec.get("publish_at"), log=log)
         slot_iso = to_iso(slot)
         log(f"-> {spec['id']} ({spec['scene']}, scenes: {spec.get('scene_mode', 'single')}) will publish at {slot_iso}")

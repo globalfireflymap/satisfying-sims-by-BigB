@@ -1,0 +1,91 @@
+name: Flowers video
+
+# Started from docs/flowers.html or the Run workflow button. The daily timer only makes a
+# video on the days ticked on that page; on other days it stops after a few seconds.
+on:
+  schedule:
+    - cron: "17 7 * * *"   # finishes before the daily video starts at 11:17 UTC
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [short, long]
+        default: short
+      flower:
+        description: "Shorts only. Long videos mix every ticked flower"
+        type: choice
+        options: [next, jasmine, rose]
+        default: next
+      upload:
+        description: "Schedule it on YouTube"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: flowers
+  cancel-in-progress: false
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Anything to do today?
+        id: due
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            echo "go=$(python -m flowers --due)" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install
+        if: steps.due.outputs.go == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libcairo2 fonts-open-sans ffmpeg
+          pip install -r requirements.txt
+      - name: Make the video
+        if: steps.due.outputs.go == 'true'
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          FLOWER: ${{ inputs.flower }}
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            python -m flowers --scheduled
+          else
+            ARGS=(--mode "$MODE" --flower "$FLOWER")
+            if [ "$UPLOAD" = "true" ]; then ARGS+=(--upload); fi
+            python -m flowers "${ARGS[@]}"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.due.outputs.go == 'true'
+        with:
+          name: flowers
+          path: |
+            out/flower-*.mp4
+            out/flower-*.json
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Remember what was made
+        if: always() && steps.due.outputs.go == 'true'
+        run: |
+          if [ ! -f state/flowers.json ]; then exit 0; fi
+          git config user.name "sims-bot"
+          git config user.email "sims-bot@users.noreply.github.com"
+          git add state/flowers.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore: update flower history [skip ci]"
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push && exit 0; sleep 5; done
+          exit 1
