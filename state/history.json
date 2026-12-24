@@ -167,6 +167,26 @@
       },
       "duration": 735.4,
       "status": "rendered"
+    },
+    {
+      "id": "20261224-c1e93",
+      "scene": "escape_split",
+      "scene_mode": "single",
+      "palette": "forest",
+      "root": "Bb",
+      "scale": "lydian",
+      "hook": "Find the gap",
+      "title": "Every Ball That Escapes Releases Two More | 12 Min Satisfying",
+      "publish_at": "2026-12-24T22:00:00Z",
+      "rendered_at": "2026-12-24T17:56:00Z",
+      "stats": {
+        "rounds": 16,
+        "minutes": 12,
+        "scene_count": 1,
+        "escapes": 802
+      },
+      "duration": 746.07,
+      "status": "rendered"
     }
   ]
 }
