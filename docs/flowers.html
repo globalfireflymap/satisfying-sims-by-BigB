@@ -51,6 +51,10 @@ const FILE = "flowers/settings.json", WORKFLOW = "flowers.yml", KEY = "sims_dash
 const FLOWERS = [["jasmine", "Jasmine"], ["rose", "Rose"], ["sunflower", "Sunflower"], ["lotus", "Lotus"], ["cherry_blossom", "Cherry Blossom"],
   ["lavender", "Lavender"], ["tulip", "Tulip"], ["dahlia", "Dahlia"], ["orchid", "Orchid"], ["hibiscus", "Hibiscus"]];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];  // 0 = Monday, like Python's weekday()
+const CATEGORIES = [["24", "Entertainment"], ["1", "Film & Animation"], ["10", "Music"], ["22", "People & Blogs"], ["23", "Comedy"], ["26", "Howto & Style"], ["27", "Education"], ["28", "Science & Technology"]];
+const LANGS = [["en", "English"], ["en-US", "English (US)"], ["en-GB", "English (UK)"], ["ar", "Arabic"], ["fr", "French"], ["de", "German"], ["hi", "Hindi"], ["pt", "Portuguese"], ["es", "Spanish"], ["ur", "Urdu"]];
+const channelOf = c => ({ channel_name: c.channel_name === "Your Channel Name" ? "" : c.channel_name || "", category_id: String(c.category_id || "24"),
+  default_language: c.default_language || "en", upload_mode: c.upload_mode || "api", made_for_kids: !!c.made_for_kids });  // the config.json keys this page edits
 const defaults = () => ({
   version: 1,
   short: { fps: 60, buds: 100, hook: "Can it open all {buds}?", days: [], publish_time: "" },
@@ -59,7 +63,7 @@ const defaults = () => ({
   scheduled_runs_upload: false,
   flowers: Object.fromEntries(FLOWERS.map(([id]) => [id, { short: true, long: true, hook: "", title: "" }]))
 });
-const S = { repo: "", branch: "main", token: "", data: null, sha: null, config: {}, dirty: false, workflow: null, runs: [] };
+const S = { repo: "", branch: "main", token: "", data: null, sha: null, config: {}, channel: null, dirty: false, channelDirty: false, workflow: null, runs: [] };
 const $ = s => document.querySelector(s);
 
 function h(tag, props, ...kids) {  // text is always added as text, never as HTML
@@ -95,7 +99,7 @@ function merge(base, saved) {  // saved values win; anything missing gets its de
 }
 
 async function connect() {
-  if (S.dirty && !confirm("Discard your unsaved changes and reload?")) return;
+  if ((S.dirty || S.channelDirty) && !confirm("Discard your unsaved changes and reload?")) return;
   S.repo = $("#repo").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/(\.git)?\/*$/, "");
   S.branch = $("#branch").value.trim() || "main"; S.token = $("#token").value.trim();
   if (!/^[\w.-]+\/[\w.-]+$/.test(S.repo) || !S.token) return say("Enter the repo as owner/name, and a token.", "err");
@@ -103,14 +107,14 @@ async function connect() {
   try {
     await gh("");  // a clear error if the repo or token is wrong, before treating a 404 as "no file yet"
     const [f, c, w] = await Promise.all([orNull(readFile(FILE)), orNull(readFile("config.json")), orNull(gh("/actions/workflows/" + WORKFLOW))]);
-    S.data = merge(defaults(), f && decode(f.content)); S.sha = f && f.sha; S.config = c ? decode(c.content) : {};
+    S.data = merge(defaults(), f && decode(f.content)); S.sha = f && f.sha; S.config = c ? decode(c.content) : {}; S.channel = channelOf(S.config); S.channelDirty = false;
     S.workflow = w; S.dirty = false; S.runs = [];
     localStorage.setItem(KEY, JSON.stringify({ repo: S.repo, branch: S.branch, token: S.token }));
     render();
     say("Connected to " + S.repo + (f ? "." : ". No saved flower settings yet, so these are the defaults."));
     if (w) loadRuns();
   } catch (e) {
-    S.data = null; S.dirty = false; render();
+    S.data = null; S.dirty = S.channelDirty = false; render();
     say("Could not connect: " + e.message + ". Check the repo name, the token's access to it, and its expiry date.", "err");
   }
 }
@@ -137,8 +141,23 @@ async function save() {
   }
   paintSave();
 }
+async function saveChannel() {
+  const sent = JSON.stringify(S.channel), values = JSON.parse(sent);
+  if (values.upload_mode === "api" && S.config.upload_mode !== "api" &&
+      !confirm("Turn on automatic YouTube uploads for the daily videos too? Add the three YouTube secrets first, or the runs will fail.")) return;
+  $("#save-channel").disabled = true;
+  try {
+    const f = await readFile("config.json"), next = { ...decode(f.content), ...values };  // start from the latest file so other settings are kept
+    await gh("/contents/config.json", { method: "PUT", body: JSON.stringify({ message: "flowers page: update YouTube channel settings", branch: S.branch, content: encode(next), sha: f.sha }) });
+    S.config = next; S.channelDirty = JSON.stringify(S.channel) !== sent; say("YouTube channel settings saved to config.json.");
+  } catch (e) {
+    say(e.status === 403 ? "Not saved: the token needs Contents: read and write."
+      : e.status === 409 || e.status === 422 ? "Not saved: GitHub was updated at the same moment. Press Save channel settings again." : "Not saved: " + e.message, "err");
+  }
+  paintSave();
+}
 function changed() { S.dirty = true; paintSave(); }
-function paintSave() { const b = $("#save"); if (b) { b.disabled = !S.dirty; $("#state").textContent = S.dirty ? "You have unsaved changes." : "No unsaved changes."; $("#run").disabled = !S.workflow || S.dirty; } }
+function paintSave() { const b = $("#save"); if (b) { b.disabled = !S.dirty; $("#state").textContent = S.dirty ? "You have unsaved flower changes." : "No unsaved flower changes."; $("#save-channel").disabled = !S.channelDirty; $("#run").disabled = !S.workflow || S.dirty || S.channelDirty; } }
 
 async function run() {
   const inputs = { mode: $("#r-mode").value, flower: $("#r-flower").value, upload: String($("#r-upload").checked) };
@@ -176,6 +195,23 @@ const time = o => field("Publish time", h("input", { type: "time", value: o.publ
   "Audience time (" + (S.config.timezone || "America/New_York") + "). Empty = next free slot" + (S.config.slots ? ", " + S.config.slots.join(", ") : ""));
 const fps = o => field("Smoothness", select([[30, "30 fps (faster render)"], [60, "60 fps (smoother)"]], o.fps, v => { o.fps = +v; changed(); }));
 
+function channelSection() {
+  const c = S.channel, set = (k, v) => { c[k] = v; S.channelDirty = true; paintSave(); };
+  const pick = (list, k) => select(list.some(([v]) => v === c[k]) ? list : [[c[k], c[k]], ...list], c[k], v => set(k, v));
+  const link = (href, label) => h("a", { href, target: "_blank", rel: "noopener" }, label);
+  return h("section", {}, h("h2", {}, "YouTube channel"), h("p", { class: "hint" }, "Used by the flower videos and the daily Sims Studio videos."),
+    h("div", { class: "grid" },
+      field("Channel name", h("input", { value: c.channel_name, maxlength: 100, oninput: e => set("channel_name", e.target.value) }), "A label for you. It does not choose the channel."),
+      field("Category", pick(CATEGORIES, "category_id")),
+      field("Language", pick(LANGS, "default_language"), "Tells YouTube the language. It does not translate titles."),
+      field("Upload mode", pick([["artifact", "Download only"], ["api", "Upload to YouTube"]], "upload_mode"), "Download only: you upload from GitHub yourself, within 7 days.")),
+    h("div", { class: "row" }, h("label", { class: "check" }, h("input", { type: "checkbox", checked: c.made_for_kids, onchange: e => set("made_for_kids", e.target.checked) }), "Made for kids"),
+      link("https://support.google.com/youtube/answer/9528076", "How to decide")),
+    h("p", { class: "hint", style: "margin:12px 0" }, "The channel is the one you signed in to when creating YT_REFRESH_TOKEN. Keep YT_CLIENT_ID, YT_CLIENT_SECRET and YT_REFRESH_TOKEN in ",
+      link("https://github.com/" + S.repo + "/settings/secrets/actions", "GitHub Secrets"), ", never on this page."),
+    h("button", { class: "primary", id: "save-channel", onclick: saveChannel }, "Save channel settings"));
+}
+
 function render() {
   const app = $("#app"), d = S.data;
   if (!d) return app.replaceChildren(h("section", {}, h("h2", {}, "Connect to your repo"),
@@ -201,19 +237,20 @@ function render() {
       h("div", { class: "scroll" }, h("table", {}, h("tr", {}, ["Flower", "Short", "Long", "On-screen text", "YouTube title"].map(x => h("th", {}, x))),
         FLOWERS.map(([id, name]) => { const f = d.flowers[id], box = m => h("td", {}, h("input", { type: "checkbox", "aria-label": name + " in " + m + " videos", checked: f[m], onchange: e => { f[m] = e.target.checked; changed(); } }));
           return h("tr", {}, h("td", { class: "name" }, name), box("short"), box("long"), h("td", {}, text(f, "hook", 40, "Automatic", name + " on-screen text")), h("td", {}, text(f, "title", 100, "Automatic", name + " YouTube title"))); })))),
+    channelSection(),
     h("section", {}, h("h2", {}, "All videos"), h("div", { class: "row" }, check("Show the bud counter", d.show_counter, v => { d.show_counter = v; }),
       check("Upload automatic videos to YouTube", d.scheduled_runs_upload, v => { d.scheduled_runs_upload = v; })),
-      h("p", { class: "hint", style: "margin:12px 0 0" }, "With upload off, automatic videos are only kept as downloads on GitHub. Made for kids, timezone and default slots are shared with ", h("a", { href: "index.html" }, "Sims Studio"), ".")),
-    h("div", { class: "save" }, h("button", { class: "primary", id: "save", onclick: save }, "Save settings"), h("span", { id: "state", class: "mute" })));
+      h("p", { class: "hint", style: "margin:12px 0 0" }, "This also needs Upload mode set to Upload to YouTube. With upload off, automatic videos are only kept as downloads on GitHub. Timezone and default slots are set in ", h("a", { href: "index.html" }, "Sims Studio"), ".")),
+    h("div", { class: "save" }, h("button", { class: "primary", id: "save", onclick: save }, "Save flower settings"), h("span", { id: "state", class: "mute" })));
   paintSave(); paintRuns();
 }
 
-window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => { if (S.dirty || S.channelDirty) { e.preventDefault(); e.returnValue = ""; } });
 $("#connect").addEventListener("click", connect);
 $("#token").addEventListener("keydown", e => { if (e.key === "Enter") connect(); });
 $("#forget").addEventListener("click", () => {
-  if (S.dirty && !confirm("Discard your unsaved changes?")) return;
-  localStorage.removeItem(KEY); $("#token").value = ""; Object.assign(S, { token: "", data: null, dirty: false }); render(); say("Token removed from this browser.");
+  if ((S.dirty || S.channelDirty) && !confirm("Discard your unsaved changes?")) return;
+  localStorage.removeItem(KEY); $("#token").value = ""; Object.assign(S, { token: "", data: null, dirty: false, channelDirty: false }); render(); say("Token removed from this browser.");
 });
 let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* start fresh */ }
 const pages = /^([\w-]+)\.github\.io$/.exec(location.hostname), project = location.pathname.split("/")[1];
