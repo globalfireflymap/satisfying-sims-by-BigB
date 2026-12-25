@@ -152,7 +152,7 @@
       "hook": "How many bounces to fill it?",
       "title": "",
       "params": {},
-      "scene_mode": "single",
+      "scene_mode": "all",
       "status": "queued",
       "notes": ""
     },
@@ -166,7 +166,7 @@
       "hook": "Pick a bin",
       "title": "",
       "params": {},
-      "scene_mode": "single",
+      "scene_mode": "random",
       "status": "queued",
       "notes": ""
     },
@@ -180,7 +180,7 @@
       "hook": "Wait for them to land together",
       "title": "",
       "params": {},
-      "scene_mode": "single",
+      "scene_mode": "all",
       "status": "queued",
       "notes": ""
     },
@@ -194,7 +194,7 @@
       "hook": "Watch the last square",
       "title": "",
       "params": {},
-      "scene_mode": "single",
+      "scene_mode": "random",
       "status": "queued",
       "notes": ""
     },
@@ -208,7 +208,7 @@
       "hook": "It grows with every dot",
       "title": "",
       "params": {},
-      "scene_mode": "single",
+      "scene_mode": "all",
       "status": "queued",
       "notes": ""
     }
