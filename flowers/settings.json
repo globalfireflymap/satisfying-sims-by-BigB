@@ -13,7 +13,7 @@
       5,
       6
     ],
-    "publish_time": ""
+    "publish_time": "18:00"
   },
   "long": {
     "fps": 30,
@@ -37,7 +37,7 @@
     ],
     "publish_time": ""
   },
-  "flower_size": "medium",
+  "flower_size": "random",
   "show_counter": true,
   "drifting_flowers": true,
   "mascot": true,
@@ -46,7 +46,7 @@
   "guess_text": "Can you guess which number will be last?",
   "ask_total": true,
   "total_text": "How many flowers will open in total?",
-  "scheduled_runs_upload": false,
+  "scheduled_runs_upload": true,
   "flowers": {
     "jasmine": {
       "short": true,
