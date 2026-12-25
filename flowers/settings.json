@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "short": {
+    "fps": 60,
+    "buds": 100,
+    "hook": "Can it open all {buds}?",
+    "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "publish_time": ""
+  },
+  "long": {
+    "fps": 30,
+    "minutes": [
+      12,
+      15
+    ],
+    "buds": [
+      80,
+      140
+    ],
+    "hook": "Which flower is your favourite?",
+    "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "publish_time": ""
+  },
+  "flower_size": "medium",
+  "show_counter": true,
+  "drifting_flowers": true,
+  "mascot": true,
+  "background_pad": true,
+  "guess": true,
+  "guess_text": "Can you guess which number will be last?",
+  "ask_total": true,
+  "total_text": "How many flowers will open in total?",
+  "scheduled_runs_upload": false,
+  "flowers": {
+    "jasmine": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    },
+    "rose": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    },
+    "sunflower": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    },
+    "lotus": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    },
+    "cherry_blossom": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    },
+    "lavender": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    },
+    "tulip": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    },
+    "dahlia": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    },
+    "orchid": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    },
+    "hibiscus": {
+      "short": true,
+      "long": true,
+      "hook": "",
+      "title": ""
+    }
+  }
+}
