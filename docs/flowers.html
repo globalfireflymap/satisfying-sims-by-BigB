@@ -65,7 +65,7 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];  // 0 = Monday, 
 const CATEGORIES = [["24", "Entertainment"], ["1", "Film & Animation"], ["10", "Music"], ["22", "People & Blogs"], ["23", "Comedy"], ["26", "Howto & Style"], ["27", "Education"], ["28", "Science & Technology"]];
 const LANGS = [["en", "English"], ["en-US", "English (US)"], ["en-GB", "English (UK)"], ["ar", "Arabic"], ["fr", "French"], ["de", "German"], ["hi", "Hindi"], ["pt", "Portuguese"], ["es", "Spanish"], ["ur", "Urdu"]];
 const SECRETS = [["YT_CLIENT_ID", "Ends with .apps.googleusercontent.com"], ["YT_CLIENT_SECRET", "From the same Google Cloud client"],
-  ["YT_REFRESH_TOKEN", "Printed by tools/get_refresh_token.py. This one decides the channel."]];
+  ["YT_REFRESH_TOKEN", "Connect YouTube fills this in for you. This one decides the channel."]];
 const channelOf = c => ({ channel_name: c.channel_name === "Your Channel Name" ? "" : c.channel_name || "", category_id: String(c.category_id || "24"),
   default_language: c.default_language || "en", upload_mode: c.upload_mode || "api", made_for_kids: !!c.made_for_kids });  // the config.json keys this page edits
 const defaults = () => ({
@@ -189,13 +189,20 @@ async function loadSecrets() {
   for (const [name] of SECRETS)
     $("#state-" + name).textContent = !found ? "Unknown" : found.has(name) ? "Saved on GitHub, " + new Date(found.get(name)).toLocaleDateString() : "Not set";
 }
-async function saveSecrets() {
-  const filled = SECRETS.map(([name]) => [name, $("#" + name).value.trim()]).filter(([, v]) => v);
-  if (!filled.length) return say("Fill in at least one YouTube secret first.", "err");
+function badSecret(filled) {
   for (const [name, v] of filled) {
-    if (/\s/.test(v)) return say(name + " contains a space or line break. Copy only the value.", "err");
-    if (name === "YT_CLIENT_ID" && !v.endsWith(".apps.googleusercontent.com")) return say("YT_CLIENT_ID should end with .apps.googleusercontent.com.", "err");
+    if (/\s/.test(v)) return name + " contains a space or line break. Copy only the value.";
+    if (name === "YT_CLIENT_ID" && !v.endsWith(".apps.googleusercontent.com")) return "YT_CLIENT_ID should end with .apps.googleusercontent.com.";
   }
+  return "";
+}
+function saveSecrets() {
+  const filled = SECRETS.map(([name]) => [name, $("#" + name).value.trim()]).filter(([, v]) => v), bad = badSecret(filled);
+  if (!filled.length) return say("Fill in at least one YouTube secret first.", "err");
+  if (bad) return say(bad, "err");
+  return storeSecrets(filled);
+}
+async function storeSecrets(filled) {  // true when every value was saved
   const btn = $("#save-secrets"), done = []; btn.disabled = true;
   try {
     const key = await gh("/actions/secrets/public-key"), pk = Uint8Array.from(atob(key.key), c => c.charCodeAt(0));
@@ -209,7 +216,52 @@ async function saveSecrets() {
     say((done.length ? "Saved " + done.join(", ") + ", but not the rest: " : "Not saved: ") + (e.status === 403 || e.status === 404 ? NEEDS : e.message), "err");
   }
   btn.disabled = false; loadSecrets();
+  return done.length === filled.length;
 }
+/* Connect YouTube: Google sign-in opens in a popup and returns to this same page with a one-time code. The popup
+   passes the code back over a BroadcastChannel, and this tab swaps it for the refresh token. */
+const YT_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"];
+const REDIRECT = location.origin + location.pathname;  // must match the Google client's redirect URI exactly
+const HOSTED = location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname);
+const ytChannel = new BroadcastChannel("flowers-youtube");
+let ytAuth = null;  // the sign-in in progress; memory only
+function connectYouTube() {
+  const [id, secret] = ["YT_CLIENT_ID", "YT_CLIENT_SECRET"].map(n => $("#" + n).value.trim());
+  if (!id || !secret) return say("Enter YT_CLIENT_ID and YT_CLIENT_SECRET first. Saved values can't be read back from GitHub, so both are needed each time you connect.", "err");
+  const bad = badSecret([["YT_CLIENT_ID", id], ["YT_CLIENT_SECRET", secret]]); if (bad) return say(bad, "err");
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  const popup = window.open("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: id, redirect_uri: REDIRECT,
+    response_type: "code", scope: YT_SCOPES.join(" "), access_type: "offline", prompt: "consent select_account", state }), "youtube-sign-in", "width=520,height=720");
+  if (!popup) return say("Your browser blocked the Google window. Allow popups for this page, then press Connect YouTube again.", "err");
+  ytAuth = { id, secret, state };
+  say("Finish signing in in the Google window. Pick the account or channel that should get the videos.", "");
+}
+async function finishYouTube({ code, state, error }) {
+  if (!ytAuth || state !== ytAuth.state) return;  // not the sign-in this tab started
+  const auth = ytAuth; ytAuth = null;
+  if (!code) return say(error === "access_denied" ? "YouTube not connected: access was not allowed in the Google window." : "YouTube not connected: " + (error || "no code from Google") + ".", "err");
+  const btn = $("#connect-youtube"); btn.disabled = true; say("Connecting to YouTube...", "");
+  try {
+    const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "authorization_code",
+      code, client_id: auth.id, client_secret: auth.secret, redirect_uri: REDIRECT }) });
+    const t = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(t.error === "invalid_client" ? "Google did not accept the client secret. Check both values" : t.error_description || t.error || "Google error " + r.status);
+    if (!YT_SCOPES.every(x => (t.scope || "").split(" ").includes(x))) throw new Error("both YouTube permissions must be ticked in the Google window. Please connect again");
+    if (!t.refresh_token) throw new Error("Google did not send a refresh token. Please connect again");
+    const c = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { headers: { Authorization: "Bearer " + t.access_token } });
+    const found = await c.json().catch(() => ({}));
+    if (!c.ok) throw new Error(found.error?.message || "YouTube error " + c.status);
+    if (!found.items?.length) throw new Error("that Google account has no YouTube channel. Connect again and pick another one");
+    if (ytAuth || !$("#connect-youtube")?.isSameNode(btn)) return;  // restarted, or the page moved to another repo, meanwhile
+    if (await storeSecrets([["YT_CLIENT_ID", auth.id], ["YT_CLIENT_SECRET", auth.secret], ["YT_REFRESH_TOKEN", t.refresh_token]])) {
+      const name = "Connected to the YouTube channel \"" + found.items[0].snippet.title + "\". ";
+      if (t.refresh_token_expires_in) say(name + "But this sign-in expires in about " + Math.round(t.refresh_token_expires_in / 86400) + " days. In Google Cloud, set the app to In production, then connect again.", "warn");
+      else say(name + (S.config.upload_mode === "api" ? "Uploads are on." : "To start uploading, set Upload mode to Upload to YouTube and save the channel settings."));
+    }
+  } catch (e) { say("YouTube not connected: " + e.message.replace(/\.$/, "") + ".", "err"); }
+  finally { btn.disabled = false; }
+}
+ytChannel.onmessage = e => finishYouTube(e.data);
 function changed() { S.dirty = true; paintSave(); }
 function paintSave() { const b = $("#save"); if (b) { b.disabled = !S.dirty; $("#state").textContent = S.dirty ? "You have unsaved flower changes." : "No unsaved flower changes."; $("#save-channel").disabled = !S.channelDirty; $("#run").disabled = !S.workflow || S.dirty || S.channelDirty; } }
 
@@ -263,15 +315,19 @@ function channelSection() {
       link("https://support.google.com/youtube/answer/9528076", "How to decide")),
     h("button", { class: "primary", id: "save-channel", onclick: saveChannel }, "Save channel settings"),
     h("h2", { style: "margin-top:22px" }, "YouTube connection"),
-    h("p", { class: "hint" }, "Videos go to the channel you signed in to when creating YT_REFRESH_TOKEN. These values are encrypted in your browser and go straight to ",
+    h("p", { class: "hint" }, "Enter the client ID and secret, press Connect YouTube, and sign in with the account that owns the channel. All three values are then saved for you. They are encrypted in your browser and go straight to ",
       link("https://github.com/" + S.repo + "/settings/secrets/actions", "GitHub Secrets"), ". They are not kept on this page, and GitHub never shows them again. Leave a box empty to keep its saved value."),
     h("div", { class: "grid" }, SECRETS.map(([name, hint]) => h("label", { class: "field" }, name,
       h("input", { id: name, type: "password", autocomplete: "new-password", spellcheck: "false" }), h("span", {}, hint), h("b", { id: "state-" + name }, "Checking...")))),
     h("p", { class: "hint", id: "secret-note", style: "margin:12px 0;color:var(--warn)" }),
-    h("button", { class: "primary", id: "save-secrets", onclick: saveSecrets }, "Save to GitHub Secrets"));
+    HOSTED ? h("p", { class: "hint" }, "In Google Cloud, use an OAuth client of type Web application with this exact authorized redirect URI: ", h("code", { style: "overflow-wrap:anywhere;color:var(--text)" }, REDIRECT))
+      : h("p", { class: "hint" }, "Connect YouTube only works when this page is opened from a web address, such as GitHub Pages. From a file, use tools/get_refresh_token.py and paste all three values."),
+    h("div", { class: "row" }, h("button", { class: "primary", id: "connect-youtube", disabled: !HOSTED, onclick: connectYouTube }, "Connect YouTube"),
+      h("button", { id: "save-secrets", style: "margin-top:14px", onclick: saveSecrets }, "Save typed values only")));
 }
 
 function render() {
+  ytAuth = null;  // a sign-in started for another repo or token must not be saved here
   const app = $("#app"), d = S.data;
   if (!d) return app.replaceChildren(h("section", {}, h("h2", {}, "Connect to your repo"),
     h("p", { class: "hint" }, "Create a fine-grained GitHub token for this one repo with Contents: read and write, Actions: read and write, and Secrets: read and write. It is stored only in this browser."),
@@ -318,11 +374,19 @@ $("#forget").addEventListener("click", () => {
   if ((S.dirty || S.channelDirty) && !confirm("Discard your unsaved changes?")) return;
   localStorage.removeItem(KEY); $("#token").value = ""; Object.assign(S, { token: "", data: null, dirty: false, channelDirty: false }); render(); say("Token removed from this browser.");
 });
+const back = new URLSearchParams(location.search);
+if (back.has("state") && (back.has("code") || back.has("error"))) {  // this is the popup, returning from Google
+  history.replaceState(null, "", location.pathname);
+  ytChannel.postMessage({ code: back.get("code"), state: back.get("state"), error: back.get("error") });
+  $("header").remove(); say("Signed in with Google. You can close this window and go back to the Flowers page.", "");
+  setTimeout(() => window.close(), 300);
+} else {
 let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* start fresh */ }
 const pages = /^([\w-]+)\.github\.io$/.exec(location.hostname), project = location.pathname.split("/")[1];
 $("#repo").value = saved?.repo || (pages && project ? pages[1] + "/" + project : "globalfireflymap/satisfying-sims-by-BigB");
 $("#branch").value = saved?.branch || "main"; $("#token").value = saved?.token || "";
 render(); if (saved?.token) connect();
+}
 </script>
 </body>
 </html>

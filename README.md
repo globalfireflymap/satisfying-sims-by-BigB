@@ -40,6 +40,9 @@ queue/queue.json  --(daily.yml, cron)-->  sims/ renders MP4  --> YouTube (privat
    `python tools/get_refresh_token.py client_secret.json`. Sign in with the account that owns the channel.
 4. In the GitHub repo: *Settings -> Secrets and variables -> Actions* -> add `YT_CLIENT_ID`,
    `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`.
+   **Or skip steps 3 and 4:** in step 2 choose *Web application* instead of *Desktop app*, add the redirect URI shown
+   under *YouTube connection* on the hosted `docs/flowers.html` page, enter the client ID and secret there and press
+   **Connect YouTube**. It signs you in and saves all three secrets (the GitHub token needs *Secrets: read & write*).
 5. Edit `config.json` (timezone, slot time, `made_for_kids`, `channel_name`).
 6. *Actions -> Preview render -> Run workflow*: download the artifact and check it looks good
    (one round by default; tick *full_length* for the whole 12-15 min video at low resolution).
