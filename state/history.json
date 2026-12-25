@@ -187,6 +187,28 @@
       },
       "duration": 746.07,
       "status": "rendered"
+    },
+    {
+      "id": "20261224-60f4e",
+      "scene": "battle_royale",
+      "scene_mode": "single",
+      "palette": "pastel",
+      "root": "E",
+      "scale": "pentatonic_major",
+      "hook": "Pick your winner",
+      "title": "Last Ball Standing x28 (12 Minutes Of Oddly Satisfying Physics)",
+      "publish_at": "2026-12-26T22:00:00Z",
+      "rendered_at": "2026-12-25T17:59:19Z",
+      "stats": {
+        "rounds": 28,
+        "minutes": 12,
+        "scene_count": 1,
+        "balls": 214
+      },
+      "duration": 724.8,
+      "status": "scheduled",
+      "video_id": "1VN5J7FQDYM",
+      "url": "https://youtu.be/1VN5J7FQDYM"
     }
   ]
 }
