@@ -209,6 +209,41 @@
       "status": "scheduled",
       "video_id": "1VN5J7FQDYM",
       "url": "https://youtu.be/1VN5J7FQDYM"
+    },
+    {
+      "id": "20261224-24a11",
+      "scene": "grow_ball",
+      "scene_mode": "all",
+      "palette": "midnight",
+      "root": "A",
+      "scale": "dorian",
+      "hook": "How many bounces to fill it?",
+      "title": "The Most Satisfying 12 Minutes: 21 Physics Simulations",
+      "publish_at": "2026-12-27T22:00:00Z",
+      "rendered_at": "2026-12-26T17:01:29Z",
+      "stats": {
+        "rounds": 21,
+        "minutes": 12,
+        "scene_count": 21,
+        "bounces": 193,
+        "rings": 6,
+        "balls": 2429,
+        "bricks": 14,
+        "pendulums": 14,
+        "strings": 54,
+        "dots": 94,
+        "points": 64,
+        "cells": 576,
+        "escapes": 42,
+        "merges": 148,
+        "tiles": 133,
+        "tiny": 3000,
+        "lights": 9
+      },
+      "duration": 732.03,
+      "status": "scheduled",
+      "video_id": "_eIG83tW8K0",
+      "url": "https://youtu.be/_eIG83tW8K0"
     }
   ]
 }
