@@ -225,6 +225,20 @@
       "scene_mode": "single",
       "status": "queued",
       "notes": ""
+    },
+    {
+      "id": "20261226-a1769",
+      "scene": "flytrap",
+      "seed": 105094,
+      "palette": "sakura",
+      "scale": "pentatonic_minor",
+      "root": "C",
+      "hook": "It eats, then it erupts",
+      "title": "",
+      "params": {},
+      "scene_mode": "single",
+      "status": "queued",
+      "notes": ""
     }
   ]
 }
