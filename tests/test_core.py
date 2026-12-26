@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sims import metadata, planner  # noqa: E402
-from sims.render import plan_rounds, simulate_spec  # noqa: E402
+from sims.render import _round_stats, plan_rounds, simulate_spec  # noqa: E402
 from sims.scenes import SCENES  # noqa: E402
 from sims.theory import PALETTES  # noqa: E402
 from sims.schedule import next_slots, parse_iso, pick_slot  # noqa: E402
@@ -65,9 +65,21 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(len({i["id"] for i in items}), 30)
 
 
+class SquaredSquareTests(unittest.TestCase):
+    def test_21_different_squares_tile_the_big_one(self):
+        cls = SCENES["squared_square"]
+        sq = cls.layout()
+        self.assertEqual(len({s for _, _, s in sq}), 21)
+        cells = {(x + i, y + j) for x, y, s in sq for i in range(s) for j in range(s)}
+        self.assertEqual(len(cells), sum(s * s for _, _, s in sq))  # no overlap
+        self.assertEqual(cells, {(x, y) for x in range(cls.SIDE) for y in range(cls.SIDE)})  # no gap
+
+
 class SimTests(unittest.TestCase):
     def test_every_scene_lands_in_duration_window(self):
-        self.assertEqual(len(SCENES), 15)
+        self.assertEqual(len(SCENES), 30)
+        self.assertLessEqual(set(CFG["enabled_scenes"]), set(SCENES))  # scenes can be switched off
+        self.assertEqual(set(planner.HOOKS), set(SCENES))
         self.assertEqual(len(PALETTES), 24)
         for scene in SCENES:
             for seed in (11, 12, 13):
@@ -76,6 +88,8 @@ class SimTests(unittest.TestCase):
                 lo, hi = CFG["target_seconds"]
                 self.assertTrue(lo <= sc.duration <= hi, (scene, seed, sc.duration))
                 self.assertGreater(len(sc.events), 5)
+                for title in metadata.TITLES[scene]:  # every title must work with the real stats
+                    self.assertLessEqual(len(title.format(**_round_stats([sc]))), 100, title)
 
     def test_metadata_is_valid(self):
         for scene, stats in (("grow_ball", {"bounces": 88}), ("ring_escape", {"rings": 6, "escape_seconds": 31.2}),
@@ -103,6 +117,11 @@ class LongFormTests(unittest.TestCase):
             rounds = plan_rounds(spec, CFG, 30, "wide", verbose=False)
             total = sum(r.duration for r in rounds)
             self.assertTrue(lo * 60 <= total <= hi * 60, (scene, total / 60))
+            stats = _round_stats(rounds)
+            for title in metadata.TITLES_LONG[scene]:
+                self.assertLessEqual(len(title.format(**stats)), 100, title)
+            self.assertIn(scene, metadata.LEADS)
+            self.assertIn(scene, metadata.SCENE_LABEL)
             self.assertEqual(rounds[0].hook, "x")
             self.assertTrue(all(r.hook == "" for r in rounds[1:]))
             self.assertTrue(all(r.spec["scene"] == scene for r in rounds))  # default: only this scene

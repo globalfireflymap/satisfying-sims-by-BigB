@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       scene:
-        description: "grow_ball | ring_escape | battle_royale | ball_multiply | brick_break | pendulum_wave | plinko | string_art | polyrhythm | polygon_countdown | dot_eater | laser_star | lissajous | paint_fill | escape_split"
+        description: "grow_ball | ring_escape | battle_royale | ball_multiply | brick_break | pendulum_wave | plinko | string_art | polyrhythm | polygon_countdown | dot_eater | laser_star | lissajous | paint_fill | escape_split | flytrap | magnets | merge_rainbow | glass_core | giant_vs_tiny | vortex_lights | three_gates | river_pebbles | shrinking_hoop | saw_obsidian | unbreakable_metal | pearl_peel | squared_square | lava_ice | water_maze"
         default: "grow_ball"
       seed:
         default: "7"

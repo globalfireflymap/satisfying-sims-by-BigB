@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lull 2D Sims</title>
+<style>
+  :root{color-scheme:dark;--bg:#0e1020;--panel:#171a30;--panel2:#1f2340;--line:#2c3157;--text:#e8eaf6;--mute:#a0a6c8;--acc:#52e0ff;--ok:#5be39b;--warn:#ffcf5c;--bad:#ff8080}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+  h1{font-size:17px;margin:0 8px 0 0} h2{font-size:16px;margin:0}
+  a{color:var(--acc)}
+  main{padding:16px;max-width:1180px;margin:0 auto}
+  input,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+  input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+  button{cursor:pointer} button:hover:not(:disabled){border-color:var(--acc)}
+  button.primary{background:var(--acc);color:#04121a;border-color:var(--acc);font-weight:600}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .hint{color:var(--mute);font-size:13px;margin:0}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin:14px 0}
+  .card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .card img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+  .card .body{display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px;flex:1}
+  .card .hint{flex:1}
+  .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+  .check{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+  .msg{padding:10px 12px;border-radius:8px;margin-bottom:14px;background:var(--panel2);border:1px solid var(--line);overflow-wrap:anywhere}
+  .msg.err{border-color:var(--bad);color:var(--bad)} .msg.ok{border-color:var(--ok);color:var(--ok)}
+  #msg{position:sticky;top:8px;z-index:5}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  .scroll{overflow-x:auto} table{width:100%;border-collapse:collapse;margin-top:8px}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--mute);font-weight:500;font-size:13px}
+  .save{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;background:var(--bg);border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lull 2D Sims</h1>
+  <a href="index.html">Sims Studio</a>
+  <a href="flowers.html">Flowers</a>
+  <input id="repo" placeholder="owner/repo" aria-label="Repository" size="30">
+  <input id="branch" value="main" aria-label="Branch" size="7">
+  <input id="token" type="password" placeholder="GitHub token" aria-label="GitHub token" size="18" autocomplete="off">
+  <button id="connect" class="primary">Connect</button>
+</header>
+<main>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <p class="hint">Automatic videos are the auto-planned ones and any queued video set to random or all scenes. A video queued for one scene is always made, even if that scene is switched off here.</p>
+  <div class="cards" id="cards"></div>
+  <section><div class="row"><h2>Recent previews</h2><button id="refresh">Refresh</button></div><div class="scroll" id="runs"></div></section>
+  <div class="save"><button id="save" class="primary">Save switches</button><button id="all">All on</button><button id="none">All off</button><span class="hint" id="state"></span></div>
+</main>
+<script>
+"use strict";
+const KEY = "sims_dash";  // shared with index.html and flowers.html
+const SCENES = [  // [scene name in sims/, title, what happens, hooks for the opening line]
+  ["flytrap", "Hungry Flytrap", "Eats the balls in its mouth and spits out several for each one, until the ring is full.", ["One goes in, many come out", "Do not feed the flytrap", "It eats, then it erupts"]],
+  ["saw_obsidian", "Saw vs Rainbow Obsidian", "Seven layers, each harder than the last. Sometimes the blade breaks first.", ["Can the saw cut the rainbow obsidian?", "7 layers, each one harder", "Will the blade survive?"]],
+  ["magnets", "2 Magnets vs 1,000 Balls", "Red and blue race to collect the most steel balls.", ["2 magnets vs 1,000 balls", "Red or blue?", "Pick your magnet"]],
+  ["unbreakable_metal", "The Unbreakable Metal", "Wood, glass, ruby and finally diamond smash into one block.", ["The unbreakable metal?", "What can break it?", "Wait for the diamond"]],
+  ["merge_rainbow", "Merge into the Rainbow Ball", "Equal balls merge into the next size, up to the rainbow ball.", ["Merge into the rainbow ball", "Two equal balls become one", "Wait for the rainbow"]],
+  ["glass_core", "Rainbow Glass vs the Hard Core", "Balls smash spinning glass shells, then hammer the core.", ["Rainbow glass vs the hard core", "Every tile takes two hits", "How long will the core last?"]],
+  ["giant_vs_tiny", "1 Giant vs 3,000 Tiny", "The swarm chips the giant, the giant sends shockwaves. Either side can win.", ["1 giant vs 3,000 tiny", "Can the tiny ones win?", "Who are you betting on?"]],
+  ["vortex_lights", "The Vortex: 9 Lights", "A comet rides a vortex and hunts nine drifting lights.", ["The vortex: catch all 9 lights", "Follow the comet", "Which light is last?"]],
+  ["three_gates", "Three Gates to the Portal", "Lighting every key in a room opens its gate.", ["Three gates to the portal", "Light every key", "Can it reach the portal?"]],
+  ["river_pebbles", "Why River Pebbles Are Round", "Sharp rocks tumble along a river bed until their corners wear away.", ["Why are river pebbles round?", "Watch the corners disappear", "Sharp rocks go in..."]],
+  ["pearl_peel", "What's Inside the Pearl?", "A blade peels a giant pearl to reveal one of five surprises.", ["What's inside the pearl?", "Peel every layer", "Guess what is hidden inside"]],
+  ["squared_square", "21 Squares, All Different", "21 squares of different sizes fit into one perfect square.", ["21 squares, all different", "Will they all fit?", "Wait for the last piece"]],
+  ["lava_ice", "Lava vs Ice", "Lava melts, ice freezes. Most ground at zero wins.", ["Lava vs ice", "Pick a side", "Who owns more at zero?"]],
+  ["water_maze", "Rainbow Water Maze", "Rainbow water fills every dead end and finds the exit.", ["Rainbow water maze", "Can water solve a maze?", "Which way is out?"]],
+  ["shrinking_hoop", "The Shrinking Hoop", "Every basket shrinks the hoop until the ball only just fits.", ["The shrinking hoop", "Every basket makes it smaller", "Will it still fit?"]],
+  ["grow_ball", "It Grows With Every Bounce", "One ball grows on every bounce until it fills the circle.", ["It grows with every bounce", "Will it fit in the circle?", "Wait for the last note"]]
+];
+const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono", "forest", "lava", "aurora", "pastel", "cyber", "gold", "midnight", "coral", "lime", "berry", "ice", "retro", "sakura", "mocha", "toxic", "royal", "peach", "storm"];
+const ROOTS = ["C", "D", "E", "F", "G", "A", "Bb"], SCALES = ["pentatonic_major", "pentatonic_minor", "major", "dorian", "lydian"];
+const S = { repo: "", branch: "main", token: "", on: null, saved: "", upload: "", busy: false };
+const $ = s => document.querySelector(s), rnd = a => a[Math.floor(Math.random() * a.length)];
+
+function h(tag, props, ...kids) {  // text is always added as text, never as HTML
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, "");
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  el.append(...kids.flat().filter(k => k != null && k !== false));
+  return el;
+}
+function say(text, kind = "ok") { $("#msg").replaceChildren(...(text ? [h("div", { class: "msg " + kind }, text)] : [])); }
+async function gh(path, opts = {}) {
+  const r = await fetch("https://api.github.com/repos/" + S.repo + path, { cache: "no-store", ...opts, headers: {
+    Accept: "application/vnd.github+json", Authorization: "Bearer " + S.token, "X-GitHub-Api-Version": "2022-11-28" } });
+  if (!r.ok) {
+    let m = ""; try { m = (await r.json()).message; } catch (e) { /* no JSON body */ }
+    throw Object.assign(new Error(r.status + " " + m), { status: r.status });
+  }
+  return r.status === 204 ? null : r.json().catch(() => null);
+}
+const decode = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0))));
+const encode = o => { let b = ""; new TextEncoder().encode(JSON.stringify(o, null, 2) + "\n").forEach(x => b += String.fromCharCode(x)); return btoa(b); };
+async function editFile(path, message, change) {  // always starts from the latest file, so other pages' edits are kept
+  const f = await gh("/contents/" + path + "?ref=" + encodeURIComponent(S.branch)), data = decode(f.content), result = change(data);
+  await gh("/contents/" + path, { method: "PUT", body: JSON.stringify({ message, branch: S.branch, content: encode(data), sha: f.sha }) });
+  return result;
+}
+const why = (e, need) => e.status === 403 ? "the token needs " + need + "." : e.status === 409 || e.status === 422 ? "GitHub was updated at the same moment. Please try again." : e.message;
+const picked = () => JSON.stringify(SCENES.map(([id]) => S.on.has(id)));
+const dirty = () => S.on && picked() !== S.saved;
+
+async function connect() {
+  if (dirty() && !confirm("Discard your unsaved switches and reload?")) return;
+  S.repo = $("#repo").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/(\.git)?\/*$/, "");
+  S.branch = $("#branch").value.trim() || "main"; S.token = $("#token").value.trim(); S.on = null;
+  if (!/^[\w.-]+\/[\w.-]+$/.test(S.repo) || !S.token) { render(); return say("Enter the repo as owner/name, and a token.", "err"); }
+  say("Loading...", "");
+  try {
+    const c = decode((await gh("/contents/config.json?ref=" + encodeURIComponent(S.branch))).content);
+    S.on = new Set(c.enabled_scenes?.length ? c.enabled_scenes : SCENES.map(([id]) => id)); S.saved = picked(); S.upload = c.upload_mode;
+    localStorage.setItem(KEY, JSON.stringify({ repo: S.repo, branch: S.branch, token: S.token }));
+    say("Connected to " + S.repo + "."); loadRuns();
+  } catch (e) { say("Could not connect: " + e.message + ". Check the repo name, the token's access to it, and its expiry date.", "err"); }
+  render();
+}
+async function work(job) { if (S.busy) return; S.busy = true; paint(); try { await job(); } finally { S.busy = false; paint(); } }
+const save = () => work(async () => {
+  try {
+    await editFile("config.json", "lull 2d sims: update scene switches", c => {
+      const mine = new Set(SCENES.map(([id]) => id)), now = c.enabled_scenes || [];
+      const next = [...now.filter(s => !mine.has(s) || S.on.has(s)), ...SCENES.map(([id]) => id).filter(id => S.on.has(id) && !now.includes(id))];
+      if (!next.length) throw new Error("at least one scene has to stay on.");  // an empty list would mean every scene
+      c.enabled_scenes = next;
+    });
+    S.saved = picked(); say("Switches saved. The next automatic video uses them.");
+  } catch (e) { say("Not saved: " + why(e, "Contents: read and write"), "err"); }
+});
+const preview = ([id, title, , hooks]) => work(async () => {
+  try {
+    await gh("/actions/workflows/preview.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: S.branch,
+      inputs: { scene: id, seed: String(1 + Math.floor(Math.random() * 99999)), palette: rnd(PALETTES), hook: rnd(hooks) } }) });
+    say("Started a preview of " + title + ". Nothing is uploaded. It appears under Recent previews; open it there to download the video."); setTimeout(loadRuns, 6000);
+  } catch (e) { say("Not started: " + why(e, "Actions: read and write"), "err"); }
+});
+const enqueue = ([id, title, , hooks]) => {
+  if (S.upload === "api" && !confirm("Add a " + title + " video to the queue? Uploads are on, so it will be made and scheduled on YouTube when its turn comes.")) return;
+  return work(async () => {
+    try {
+      const ahead = await editFile("queue/queue.json", "lull 2d sims: queue " + id, q => {
+        const recent = k => q.items.slice(-2).map(x => x[k]), fresh = (list, k) => rnd(list.filter(x => !recent(k).includes(x)));
+        const waiting = q.items.filter(x => x.status === "queued").length;
+        q.items.push({ id: new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + Array.from({ length: 5 }, () => rnd([..."0123456789abcdef"])).join(""),
+          scene: id, seed: 1 + Math.floor(Math.random() * 999998), palette: fresh(PALETTES, "palette"), scale: fresh(SCALES, "scale"), root: fresh(ROOTS, "root"),
+          hook: rnd(hooks), title: "", params: {}, scene_mode: "single", status: "queued", notes: "" });
+        return waiting;
+      });
+      say(title + " is in the queue, with " + ahead + " waiting before it. Edit its title or time in Sims Studio.");
+    } catch (e) { say("Not queued: " + why(e, "Contents: read and write"), "err"); }
+  });
+};
+async function loadRuns() {
+  if (!S.on) return;
+  try {
+    const runs = (await gh("/actions/workflows/preview.yml/runs?event=workflow_dispatch&per_page=6")).workflow_runs;
+    $("#runs").replaceChildren(runs.length ? h("table", {}, h("tr", {}, ["Started", "Result", ""].map(x => h("th", {}, x))), runs.map(r => h("tr", {},
+      h("td", {}, new Date(r.created_at).toLocaleString()), h("td", {}, (r.conclusion || r.status).replace(/_/g, " ")),
+      h("td", {}, h("a", { href: r.html_url, target: "_blank", rel: "noopener" }, "Open run and download"))))) : h("p", { class: "hint" }, "No previews yet."));
+  } catch (e) { say("Could not load previews: " + e.message, "err"); }
+}
+function render() {
+  $("#cards").replaceChildren(...SCENES.map(s => h("article", { class: "card" },
+    h("img", { src: "lull/" + s[0] + ".jpg", alt: "", loading: "lazy", width: 480, height: 270 }),
+    h("div", { class: "body" }, h("h2", {}, s[1]), h("p", { class: "hint" }, s[2]),
+      h("label", { class: "check" }, h("input", { type: "checkbox", "data-scene": s[0], onchange: e => { S.on[e.target.checked ? "add" : "delete"](s[0]); paint(); } }), "Use in automatic videos"),
+      h("div", { class: "row" }, h("button", { class: "act", "aria-label": "Make preview of " + s[1], onclick: () => preview(s) }, "Make preview"),
+        h("button", { class: "act", "aria-label": "Add " + s[1] + " to queue", onclick: () => enqueue(s) }, "Add to queue"))))));
+  paint();
+}
+function paint() {
+  const off = !S.on || S.busy;
+  document.querySelectorAll("[data-scene]").forEach(b => { b.disabled = off; b.checked = !!S.on && S.on.has(b.dataset.scene); });
+  document.querySelectorAll(".act,#all,#none,#refresh").forEach(b => { b.disabled = off; });
+  $("#save").disabled = off || !dirty();
+  $("#state").textContent = !S.on ? "Connect to change these." : dirty() ? "You have unsaved switches." : "All switches saved.";
+}
+const setAll = on => { SCENES.forEach(([id]) => S.on[on ? "add" : "delete"](id)); paint(); };
+$("#connect").addEventListener("click", connect); $("#save").addEventListener("click", save); $("#refresh").addEventListener("click", loadRuns);
+$("#all").addEventListener("click", () => setAll(true)); $("#none").addEventListener("click", () => setAll(false));
+window.addEventListener("beforeunload", e => { if (dirty()) e.preventDefault(); });
+render();
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (saved) { $("#repo").value = saved.repo; $("#branch").value = saved.branch; $("#token").value = saved.token; connect(); }
+} catch (e) { /* nothing saved yet */ }
+</script>
+</body>
+</html>

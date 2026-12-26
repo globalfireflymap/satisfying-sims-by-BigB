@@ -17,7 +17,7 @@ from .theory import PALETTES, ROOTS, SCALES
 HOOKS = {
     "grow_ball": [
         "Will it fit in the circle?", "It gets bigger every bounce", "Watch the last 5 seconds",
-        "How many bounces to fill it?", "Wait for the last note", "Can you guess the final bounce count?",
+        "How many bounces to fill it?", "It grows with every bounce", "Wait for the last note", "Can you guess the final bounce count?",
     ],
     "ring_escape": [
         "Can the ball escape every ring?", "Find the gap", "Watch the gaps line up",
@@ -39,6 +39,81 @@ HOOKS = {
     "lissajous": ["Math drawing itself", "Watch the loop close", "Guess the shape"],
     "paint_fill": ["Which colour wins?", "Paint every square", "Watch the last square"],
     "escape_split": ["Every escape makes two more", "Find the gap", "It gets crazy fast"],
+    "flytrap": [
+        "One goes in, many come out",
+        "Do not feed the flytrap",
+        "It eats, then it erupts",
+        "How many bites to fill the ring?",
+    ],
+    "magnets": ["2 magnets vs 1,000 balls", "Red or blue?", "Which magnet is stronger?", "Pick your magnet"],
+    "merge_rainbow": [
+        "Merge into the rainbow ball",
+        "Two equal balls become one",
+        "Wait for the rainbow",
+        "Can it reach size 9?",
+    ],
+    "glass_core": [
+        "Rainbow glass vs the hard core",
+        "Every tile takes two hits",
+        "How long will the core last?",
+        "Break the glass, reach the core",
+    ],
+    "giant_vs_tiny": [
+        "1 giant vs 3,000 tiny",
+        "Who are you betting on?",
+        "Can the tiny ones win?",
+        "The giant is shrinking",
+    ],
+    "vortex_lights": [
+        "The vortex: catch all 9 lights",
+        "Follow the comet",
+        "9 lights, one comet",
+        "Which light is last?",
+    ],
+    "three_gates": [
+        "Three gates to the portal",
+        "Light every key",
+        "Can it reach the portal?",
+        "Every gate needs more keys",
+    ],
+    "river_pebbles": [
+        "Why are river pebbles round?",
+        "Watch the corners disappear",
+        "Sharp rocks go in...",
+        "Which one is round first?",
+    ],
+    "shrinking_hoop": [
+        "The shrinking hoop",
+        "Every basket makes it smaller",
+        "Will it still fit?",
+        "Wait for the last shot",
+    ],
+    "saw_obsidian": [
+        "Can the saw cut the rainbow obsidian?",
+        "7 layers, each one harder",
+        "Will the blade survive?",
+        "Watch the blade wear down",
+    ],
+    "unbreakable_metal": [
+        "The unbreakable metal?",
+        "What can break it?",
+        "Wood, glass, ruby... diamond?",
+        "Wait for the diamond",
+    ],
+    "pearl_peel": [
+        "What's inside the pearl?",
+        "Peel every layer",
+        "Guess what is hidden inside",
+        "Something is in there",
+    ],
+    "squared_square": [
+        "21 squares, all different",
+        "Will they all fit?",
+        "No two are the same size",
+        "Wait for the last piece",
+    ],
+    "lava_ice": ["Lava vs ice", "Pick a side", "Who owns more at zero?", "Fire or frost?"],
+    "water_maze": ["Rainbow water maze", "Can water solve a maze?", "Watch every dead end fill", "Which way is out?"],
 }
 
 

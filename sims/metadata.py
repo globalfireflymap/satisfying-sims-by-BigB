@@ -34,6 +34,33 @@ TITLES = {
     "lissajous": ["A {ratio} Lissajous Curve Draws Itself", "Watch Math Draw Itself"],
     "paint_fill": ["Bouncing Balls Paint {cells} Squares", "Paint Every Square"],
     "escape_split": ["Every Escape Releases Two More Balls", "{escapes} Escapes Through One Gap"],
+    "flytrap": [
+        "This Flytrap Turns Every Ball Into {multiplier} More",
+        "{bites} Bites Until The Ring Is Full ({balls} Balls)",
+    ],
+    "magnets": ["{red} vs {blue}: Two Magnets Split {balls} Balls", "Two Magnets Fight Over {balls} Steel Balls"],
+    "merge_rainbow": ["{merges} Merges To Make One Rainbow Ball", "Small Balls Merge Until They Turn Rainbow"],
+    "glass_core": ["{tiles} Glass Tiles Guard One Hard Core", "Smashing {shells} Shells Of Rainbow Glass"],
+    "giant_vs_tiny": ["{tiny} Tiny Balls Attack One Giant", "Can {tiny} Tiny Balls Beat A Giant?"],
+    "vortex_lights": ["A Comet Hunts {lights} Lights In A Vortex", "{lights} Lights Caught In {seconds} Seconds"],
+    "three_gates": ["{keys} Keys, {gates} Gates, One Portal", "The Ball Needs {keys} Keys To Reach The Portal"],
+    "river_pebbles": [
+        "How {rocks} Sharp Rocks Become Round Pebbles",
+        "From {start_round}% To {end_round}% Round: River Rocks",
+    ],
+    "shrinking_hoop": ["{scores} Baskets Through A Hoop That Keeps Shrinking", "The Hoop Shrinks After Every Basket"],
+    "saw_obsidian": ["Saw Blade vs {layers} Layers Of Rainbow Obsidian", "Each Rainbow Layer Is Harder To Cut"],
+    "unbreakable_metal": ["{tests} Materials vs One Block Of Metal", "Wood, Glass, Ruby, Diamond: What Breaks The Metal?"],
+    "pearl_peel": [
+        "Peeling A Giant Pearl, {layers} Layers Deep",
+        "Something Is Hidden Under {layers} Layers Of Pearl",
+    ],
+    "squared_square": [
+        "{squares} Different Squares Make One Perfect Square",
+        "The Smallest Perfect Squared Square ({squares} Pieces)",
+    ],
+    "lava_ice": ["Lava And Ice Fight Over {cells} Cells", "Lava Melts, Ice Freezes: {flips} Cells Flipped"],
+    "water_maze": ["Rainbow Water Solves A {maze_cells}-Cell Maze", "Water Fills Every Dead End Of This Maze"],
     "battle_royale": [
         "{balls} Balls, Only One Survives",
         "Last Ball Standing: {balls}-Ball Battle Royale",
@@ -108,6 +135,66 @@ TITLES_LONG = {
         "Every Ball That Escapes Releases Two More | {minutes} Min Satisfying",
         "{escapes} Escapes Through One Spinning Gap ({minutes} Minutes Of Chaos)",
     ],
+    "flytrap": [
+        "A Hungry Flytrap Turns A Few Balls Into {balls} | {minutes} Min Satisfying",
+        "{rounds} Flytraps Fill Their Rings ({minutes} Minutes Of Relaxing Physics)",
+    ],
+    "magnets": [
+        "Two Magnets Fight Over {balls} Steel Balls | {minutes} Min Satisfying",
+        "Red vs Blue Magnet: {rounds} Rounds ({minutes} Minutes Of Relaxing Physics)",
+    ],
+    "merge_rainbow": [
+        "{merges} Merges, {rounds} Rainbow Balls | {minutes} Min Satisfying",
+        "Balls Merge Until They Turn Rainbow x{rounds} ({minutes} Minutes)",
+    ],
+    "glass_core": [
+        "Smashing {tiles} Tiles Of Rainbow Glass | {minutes} Min Satisfying ASMR",
+        "{rounds} Hard Cores Behind Rainbow Glass ({minutes} Minutes Of Relaxing Sounds)",
+    ],
+    "giant_vs_tiny": [
+        "Giant vs Thousands Of Tiny Balls: {rounds} Battles | {minutes} Min Satisfying",
+        "{tiny} Tiny Balls Attack {rounds} Giants ({minutes} Minutes)",
+    ],
+    "vortex_lights": [
+        "A Comet Catches {lights} Lights In The Vortex | {minutes} Min Relaxing",
+        "{rounds} Vortexes, {lights} Lights ({minutes} Minutes Of Calm)",
+    ],
+    "three_gates": [
+        "{gates} Gates, {keys} Keys, {rounds} Portals | {minutes} Min Satisfying",
+        "A Ball Unlocks Every Gate To The Portal x{rounds} ({minutes} Minutes)",
+    ],
+    "river_pebbles": [
+        "{rocks} Sharp Rocks Become Round Pebbles | {minutes} Min Relaxing River",
+        "How A River Rounds Its Rocks x{rounds} ({minutes} Minutes Of Calm)",
+    ],
+    "shrinking_hoop": [
+        "{scores} Baskets Through Shrinking Hoops | {minutes} Min Satisfying",
+        "The Hoop Shrinks After Every Basket x{rounds} ({minutes} Minutes)",
+    ],
+    "saw_obsidian": [
+        "Sawing Through {layers} Layers Of Rainbow Obsidian | {minutes} Min Satisfying",
+        "Saw vs Rainbow Obsidian: {rounds} Blocks ({minutes} Minutes Of Relaxing Sounds)",
+    ],
+    "unbreakable_metal": [
+        "{tests} Impacts On Solid Metal | {minutes} Min Satisfying",
+        "Wood To Diamond vs Metal x{rounds} ({minutes} Minutes Of Satisfying Smashes)",
+    ],
+    "pearl_peel": [
+        "Peeling {rounds} Giant Pearls, {layers} Layers | {minutes} Min Satisfying",
+        "What Is Hidden In {rounds} Pearls? ({minutes} Minutes Of Relaxing Peeling)",
+    ],
+    "squared_square": [
+        "{squares} Squares Click Into Place | {minutes} Min Satisfying Puzzle",
+        "21 Different Squares, One Perfect Fit x{rounds} ({minutes} Minutes)",
+    ],
+    "lava_ice": [
+        "Lava vs Ice: {rounds} Battles, {flips} Cells Flipped | {minutes} Min",
+        "Lava Melts, Ice Freezes x{rounds} ({minutes} Minutes Of Satisfying Physics)",
+    ],
+    "water_maze": [
+        "Rainbow Water Solves {rounds} Mazes | {minutes} Min Relaxing",
+        "Water Fills {maze_cells} Maze Cells ({minutes} Minutes Of Satisfying Flow)",
+    ],
     "mix": [
         "{rounds} Satisfying Simulations In One Video | {minutes} Min Compilation",
         "{scene_count} Kinds Of Oddly Satisfying Physics, {rounds} Rounds | {minutes} Min",
@@ -140,6 +227,35 @@ LEADS = {
     "lissajous": ["A glowing pen draws a Lissajous curve, two simple waves at different speeds, until the loop closes."],
     "paint_fill": ["Coloured balls bounce around a grid and paint every square they touch until nothing is left bare."],
     "escape_split": ["Balls bounce inside a ring with a spinning gap. Every ball that gets out releases two more."],
+    "flytrap": [
+        "A flytrap snaps up the balls in its mouth and spits out several new ones for each, until the whole ring is full.",
+    ],
+    "magnets": ["Two magnets drift through a box of 1,000 loose steel balls and race to collect the most."],
+    "merge_rainbow": ["Equal balls merge into the next size up. The last merge makes the rainbow ball."],
+    "glass_core": ["Balls crack and smash spinning shells of rainbow glass, then hammer the hard core in the middle."],
+    "giant_vs_tiny": [
+        "Thousands of tiny balls chip away at one giant. The giant answers with shockwaves. Either side can win.",
+    ],
+    "vortex_lights": ["A comet rides a glowing vortex and hunts nine drifting lights, one after another."],
+    "three_gates": ["A ball has to light every key in a room to open its gate. Behind the third gate waits the portal."],
+    "river_pebbles": [
+        "Sharp rocks tumble along a river bed. Corners stick out and get hit the most, so they wear away first and every rock ends up round.",
+    ],
+    "shrinking_hoop": [
+        "A ball bounces through a hoop, and the hoop shrinks after every basket until the ball only just fits.",
+    ],
+    "saw_obsidian": [
+        "A saw blade grinds through seven layers of rainbow obsidian, each harder than the last. Sometimes the blade gives out first.",
+    ],
+    "unbreakable_metal": ["Harder and harder balls smash into one block of metal, from wood up to diamond."],
+    "pearl_peel": ["A blade peels a giant pearl one layer at a time, until the thing hidden inside is revealed."],
+    "squared_square": [
+        "21 squares, no two the same size, fit together into one perfect square. A. J. W. Duijvestijn found this arrangement in 1978, and no perfect squared square uses fewer pieces.",
+    ],
+    "lava_ice": [
+        "Lava melts ice and ice freezes lava, cell by cell. Whoever holds more ground when time runs out wins.",
+    ],
+    "water_maze": ["Rainbow water floods a maze, fills every dead end and finds the way out."],
     "mix": ["A long mix of different satisfying physics simulations, one round after another."],
 }
 
@@ -152,6 +268,21 @@ SCENE_LABEL = {
     "plinko": "Plinko", "string_art": "String Art", "polyrhythm": "Polyrhythm",
     "polygon_countdown": "Polygon Countdown", "dot_eater": "Dot Eater", "laser_star": "Laser Star",
     "lissajous": "Lissajous", "paint_fill": "Paint Fill", "escape_split": "Escape Split",
+    "flytrap": "Flytrap",
+    "magnets": "Magnets",
+    "merge_rainbow": "Merge Rainbow",
+    "glass_core": "Glass Core",
+    "giant_vs_tiny": "Giant vs Tiny",
+    "vortex_lights": "Vortex Lights",
+    "three_gates": "Three Gates",
+    "river_pebbles": "River Pebbles",
+    "shrinking_hoop": "Shrinking Hoop",
+    "saw_obsidian": "Saw Obsidian",
+    "unbreakable_metal": "Unbreakable Metal",
+    "pearl_peel": "Pearl Peel",
+    "squared_square": "Squared Square",
+    "lava_ice": "Lava vs Ice",
+    "water_maze": "Water Maze",
 }
 
 SCALE_LABEL = {

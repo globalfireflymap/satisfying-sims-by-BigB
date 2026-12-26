@@ -1693,6 +1693,9 @@ class EscapeSplit(BaseScene):
             ctx.fill()
 
 
+from .scenes_balls import BALL_SCENES  # noqa: E402  (these modules need BaseScene, so they load last)
+from .scenes_matter import MATTER_SCENES  # noqa: E402
+
 SCENES = {c.name: c for c in (GrowBall, RingEscape, BattleRoyale, BallMultiply, BrickBreak, PendulumWave, Plinko,
                                       StringArt, Polyrhythm, PolygonCountdown, DotEater,
-                                      LaserStar, Lissajous, PaintFill, EscapeSplit)}
+                                      LaserStar, Lissajous, PaintFill, EscapeSplit, *BALL_SCENES, *MATTER_SCENES)}
