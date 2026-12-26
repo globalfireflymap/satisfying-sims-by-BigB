@@ -211,6 +211,20 @@
       "scene_mode": "all",
       "status": "queued",
       "notes": ""
+    },
+    {
+      "id": "20261226-540ad",
+      "scene": "glass_core",
+      "seed": 995892,
+      "palette": "neon",
+      "scale": "major",
+      "root": "E",
+      "hook": "Rainbow glass vs the hard core",
+      "title": "",
+      "params": {},
+      "scene_mode": "single",
+      "status": "queued",
+      "notes": ""
     }
   ]
 }
