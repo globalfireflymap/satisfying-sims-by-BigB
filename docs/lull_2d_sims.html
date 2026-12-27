@@ -32,6 +32,10 @@
   section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
   .scroll{overflow-x:auto} table{width:100%;border-collapse:collapse;margin-top:8px}
   th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--mute);font-weight:500;font-size:13px}
+  fieldset{border:0;padding:0;margin:14px 0 0;min-width:0} legend{padding:0;margin-bottom:6px;color:var(--mute);font-size:13px}
+  .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 12px}
+  input[type=radio]{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+  select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:100%}
   .save{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;background:var(--bg);border-top:1px solid var(--line)}
 </style>
 </head>
@@ -47,7 +51,20 @@
 </header>
 <main>
   <div id="msg" role="status" aria-live="polite"></div>
-  <p class="hint">Automatic videos are the auto-planned ones and any queued video set to random or all scenes. A video queued for one scene is always made, even if that scene is switched off here.</p>
+  <section>
+    <h2>Make a Lull video</h2>
+    <p class="hint">One full-length video that uses only the animations ticked here.</p>
+    <fieldset><legend>Animations in this video</legend><div class="picks" id="picks"></div>
+      <div class="row" style="margin-top:8px"><button id="pickall">Tick all</button><button id="picknone">Untick all</button></div></fieldset>
+    <fieldset><legend>Order</legend><div class="row">
+      <label class="check"><input type="radio" name="order" value="random" checked> Random</label>
+      <label class="check"><input type="radio" name="order" value="all"> One by one</label></div></fieldset>
+    <fieldset><legend>First animation</legend><select id="first" aria-label="First animation"></select></fieldset>
+    <div class="row" style="margin-top:14px"><button id="mixnow" class="primary">Make it now</button><button id="mixqueue">Add to queue</button><button id="mixpreview">Make low-res preview</button><span class="hint" id="mixstate"></span></div>
+  </section>
+  <h2>Automatic videos</h2>
+  <label class="check" style="margin:8px 0"><input type="checkbox" id="only"> Use only Lull animations (keeps out the 14 older scenes)</label>
+  <p class="hint">Automatic videos are the auto-planned ones and any queued video set to random or all scenes without its own list. A video queued for one scene is always made, even if that scene is switched off here.</p>
   <div class="cards" id="cards"></div>
   <section><div class="row"><h2>Recent previews</h2><button id="refresh">Refresh</button></div><div class="scroll" id="runs"></div></section>
   <div class="save"><button id="save" class="primary">Save switches</button><button id="all">All on</button><button id="none">All off</button><span class="hint" id="state"></span></div>
@@ -73,9 +90,10 @@ const SCENES = [  // [scene name in sims/, title, what happens, hooks for the op
   ["shrinking_hoop", "The Shrinking Hoop", "Every basket shrinks the hoop until the ball only just fits.", ["The shrinking hoop", "Every basket makes it smaller", "Will it still fit?"]],
   ["grow_ball", "It Grows With Every Bounce", "One ball grows on every bounce until it fills the circle.", ["It grows with every bounce", "Will it fit in the circle?", "Wait for the last note"]]
 ];
+const OLDER = ["ring_escape", "battle_royale", "ball_multiply", "brick_break", "pendulum_wave", "plinko", "string_art", "polyrhythm", "polygon_countdown", "dot_eater", "laser_star", "lissajous", "paint_fill", "escape_split"];
 const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono", "forest", "lava", "aurora", "pastel", "cyber", "gold", "midnight", "coral", "lime", "berry", "ice", "retro", "sakura", "mocha", "toxic", "royal", "peach", "storm"];
 const ROOTS = ["C", "D", "E", "F", "G", "A", "Bb"], SCALES = ["pentatonic_major", "pentatonic_minor", "major", "dorian", "lydian"];
-const S = { repo: "", branch: "main", token: "", on: null, saved: "", upload: "", busy: false };
+const S = { repo: "", branch: "main", token: "", on: null, only: false, saved: "", upload: "", busy: false };
 const $ = s => document.querySelector(s), rnd = a => a[Math.floor(Math.random() * a.length)];
 
 function h(tag, props, ...kids) {  // text is always added as text, never as HTML
@@ -106,7 +124,7 @@ async function editFile(path, message, change) {  // always starts from the late
   return result;
 }
 const why = (e, need) => e.status === 403 ? "the token needs " + need + "." : e.status === 409 || e.status === 422 ? "GitHub was updated at the same moment. Please try again." : e.message;
-const picked = () => JSON.stringify(SCENES.map(([id]) => S.on.has(id)));
+const picked = () => JSON.stringify([S.only, SCENES.map(([id]) => S.on.has(id))]);
 const dirty = () => S.on && picked() !== S.saved;
 
 async function connect() {
@@ -117,7 +135,7 @@ async function connect() {
   say("Loading...", "");
   try {
     const c = decode((await gh("/contents/config.json?ref=" + encodeURIComponent(S.branch))).content);
-    S.on = new Set(c.enabled_scenes?.length ? c.enabled_scenes : SCENES.map(([id]) => id)); S.saved = picked(); S.upload = c.upload_mode;
+    S.on = new Set(c.enabled_scenes?.length ? c.enabled_scenes : [...SCENES.map(([id]) => id), ...OLDER]); S.only = !OLDER.some(id => S.on.has(id)); S.saved = picked(); S.upload = c.upload_mode;
     localStorage.setItem(KEY, JSON.stringify({ repo: S.repo, branch: S.branch, token: S.token }));
     say("Connected to " + S.repo + "."); loadRuns();
   } catch (e) { say("Could not connect: " + e.message + ". Check the repo name, the token's access to it, and its expiry date.", "err"); }
@@ -127,8 +145,9 @@ async function work(job) { if (S.busy) return; S.busy = true; paint(); try { awa
 const save = () => work(async () => {
   try {
     await editFile("config.json", "lull 2d sims: update scene switches", c => {
-      const mine = new Set(SCENES.map(([id]) => id)), now = c.enabled_scenes || [];
-      const next = [...now.filter(s => !mine.has(s) || S.on.has(s)), ...SCENES.map(([id]) => id).filter(id => S.on.has(id) && !now.includes(id))];
+      const mine = new Set(SCENES.map(([id]) => id)), now = c.enabled_scenes?.length ? c.enabled_scenes : [...OLDER, ...mine];
+      const older = S.only ? [] : now.some(s => !mine.has(s)) ? now.filter(s => !mine.has(s)) : OLDER;
+      const next = [...older, ...SCENES.map(([id]) => id).filter(id => S.on.has(id))];
       if (!next.length) throw new Error("at least one scene has to stay on.");  // an empty list would mean every scene
       c.enabled_scenes = next;
     });
@@ -142,22 +161,57 @@ const preview = ([id, title, , hooks]) => work(async () => {
     say("Started a preview of " + title + ". Nothing is uploaded. It appears under Recent previews; open it there to download the video."); setTimeout(loadRuns, 6000);
   } catch (e) { say("Not started: " + why(e, "Actions: read and write"), "err"); }
 });
+const addItem = (id, hooks, extra, first) => editFile("queue/queue.json", "lull 2d sims: queue " + (extra.scenes ? "a Lull mix" : id), q => {
+  const recent = k => q.items.slice(-2).map(x => x[k]), fresh = (list, k) => rnd(list.filter(x => !recent(k).includes(x)));
+  const waiting = q.items.filter(x => x.status === "queued").length;
+  const item = { id: new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + Array.from({ length: 5 }, () => rnd([..."0123456789abcdef"])).join(""),
+    scene: id, seed: 1 + Math.floor(Math.random() * 999998), palette: fresh(PALETTES, "palette"), scale: fresh(SCALES, "scale"), root: fresh(ROOTS, "root"),
+    hook: rnd(hooks), title: "", params: {}, scene_mode: "single", status: "queued", notes: "", ...extra };
+  const at = first ? q.items.findIndex(x => x.status === "queued") : -1;
+  q.items.splice(at < 0 ? q.items.length : at, 0, item);
+  return waiting;
+});
 const enqueue = ([id, title, , hooks]) => {
   if (S.upload === "api" && !confirm("Add a " + title + " video to the queue? Uploads are on, so it will be made and scheduled on YouTube when its turn comes.")) return;
   return work(async () => {
     try {
-      const ahead = await editFile("queue/queue.json", "lull 2d sims: queue " + id, q => {
-        const recent = k => q.items.slice(-2).map(x => x[k]), fresh = (list, k) => rnd(list.filter(x => !recent(k).includes(x)));
-        const waiting = q.items.filter(x => x.status === "queued").length;
-        q.items.push({ id: new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + Array.from({ length: 5 }, () => rnd([..."0123456789abcdef"])).join(""),
-          scene: id, seed: 1 + Math.floor(Math.random() * 999998), palette: fresh(PALETTES, "palette"), scale: fresh(SCALES, "scale"), root: fresh(ROOTS, "root"),
-          hook: rnd(hooks), title: "", params: {}, scene_mode: "single", status: "queued", notes: "" });
-        return waiting;
-      });
+      const ahead = await addItem(id, hooks, {});
       say(title + " is in the queue, with " + ahead + " waiting before it. Edit its title or time in Sims Studio.");
     } catch (e) { say("Not queued: " + why(e, "Contents: read and write"), "err"); }
   });
 };
+const ticked = () => [...document.querySelectorAll("[data-pick]:checked")].map(b => b.dataset.pick);
+function mix() {  // the video described in "Make a Lull video"
+  const scenes = ticked(), id = $("#first").value || rnd(scenes), one = scenes.length === 1;
+  return { id, hooks: SCENES.find(s => s[0] === id)[3], scenes, extra: one ? {} : { scene_mode: $("[name=order]:checked").value, scenes } };
+}
+const upload = () => S.upload === "api" ? " It will be uploaded and scheduled on YouTube." : " Uploads are off, so you download it from the run page.";
+const mixQueue = () => {
+  if (!confirm("Add this Lull video to the end of the queue?" + upload())) return;
+  return work(async () => {
+    try { const m = mix(), ahead = await addItem(m.id, m.hooks, m.extra); say("Your Lull video is in the queue, with " + ahead + " waiting before it."); }
+    catch (e) { say("Not queued: " + why(e, "Contents: read and write"), "err"); }
+  });
+};
+const mixNow = () => {
+  if (!confirm("Make this Lull video now? It goes ahead of the other queued videos." + upload())) return;
+  return work(async () => {
+    try { const m = mix(); await addItem(m.id, m.hooks, m.extra, true); }
+    catch (e) { return say("Not started: " + why(e, "Contents: read and write"), "err"); }
+    try {
+      await gh("/actions/workflows/daily.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: S.branch, inputs: { count: "1", dry_run: "false" } }) });
+      say("Started. The video usually takes 30 to 90 minutes. Follow it in Sims Studio under Runs.");
+    } catch (e) { say("The video is first in the queue, but could not be started now: " + why(e, "Actions: read and write") + " Do not press the button again, or it is queued twice.", "err"); }
+  });
+};
+const mixPreview = () => work(async () => {
+  try {
+    const m = mix();
+    await gh("/actions/workflows/preview.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: S.branch, inputs: { scene: m.id,
+      seed: String(1 + Math.floor(Math.random() * 99999)), palette: rnd(PALETTES), hook: rnd(m.hooks), full_length: "true", scene_mode: m.extra.scene_mode || "single", scenes: m.scenes.join(",") } }) });
+    say("Started a full-length, low-res preview. Nothing is uploaded. It appears under Recent previews."); setTimeout(loadRuns, 6000);
+  } catch (e) { say("Not started: " + why(e, "Actions: read and write"), "err"); }
+});
 async function loadRuns() {
   if (!S.on) return;
   try {
@@ -177,13 +231,24 @@ function render() {
   paint();
 }
 function paint() {
-  const off = !S.on || S.busy;
+  const off = !S.on || S.busy, picks = ticked(), first = $("#first").value;
+  document.querySelectorAll("[data-pick],[name=order],#first,#pickall,#picknone").forEach(b => { b.disabled = off; });
+  document.querySelectorAll("#mixnow,#mixqueue,#mixpreview").forEach(b => { b.disabled = off || !picks.length; });
+  $("#first").replaceChildren(h("option", { value: "" }, "Surprise me"), ...SCENES.filter(s => picks.includes(s[0])).map(s => h("option", { value: s[0] }, s[1])));
+  $("#first").value = picks.includes(first) ? first : "";
+  $("#mixstate").textContent = !S.on ? "Connect to use this." : picks.length ? picks.length + " of " + SCENES.length + " animations" : "Tick at least one animation.";
+  $("#only").disabled = off; $("#only").checked = S.only;
   document.querySelectorAll("[data-scene]").forEach(b => { b.disabled = off; b.checked = !!S.on && S.on.has(b.dataset.scene); });
   document.querySelectorAll(".act,#all,#none,#refresh").forEach(b => { b.disabled = off; });
   $("#save").disabled = off || !dirty();
   $("#state").textContent = !S.on ? "Connect to change these." : dirty() ? "You have unsaved switches." : "All switches saved.";
 }
 const setAll = on => { SCENES.forEach(([id]) => S.on[on ? "add" : "delete"](id)); paint(); };
+$("#picks").append(...SCENES.map(([id, title]) => h("label", { class: "check" }, h("input", { type: "checkbox", "data-pick": id, checked: true, onchange: paint }), title)));
+const tickAll = on => { document.querySelectorAll("[data-pick]").forEach(b => { b.checked = on; }); paint(); };
+$("#pickall").addEventListener("click", () => tickAll(true)); $("#picknone").addEventListener("click", () => tickAll(false));
+$("#mixnow").addEventListener("click", mixNow); $("#mixqueue").addEventListener("click", mixQueue); $("#mixpreview").addEventListener("click", mixPreview);
+$("#only").addEventListener("change", e => { S.only = e.target.checked; paint(); });
 $("#connect").addEventListener("click", connect); $("#save").addEventListener("click", save); $("#refresh").addEventListener("click", loadRuns);
 $("#all").addEventListener("click", () => setAll(true)); $("#none").addEventListener("click", () => setAll(false));
 window.addEventListener("beforeunload", e => { if (dirty()) e.preventDefault(); });

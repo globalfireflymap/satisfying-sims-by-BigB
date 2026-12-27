@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sims import metadata, planner  # noqa: E402
-from sims.render import _round_stats, plan_rounds, simulate_spec  # noqa: E402
+from sims.render import _round_stats, plan_rounds, scene_order, simulate_spec  # noqa: E402
 from sims.scenes import SCENES  # noqa: E402
 from sims.theory import PALETTES  # noqa: E402
 from sims.schedule import next_slots, parse_iso, pick_slot  # noqa: E402
@@ -55,7 +55,7 @@ class ScheduleTests(unittest.TestCase):
 
 class PlannerTests(unittest.TestCase):
     def test_variety(self):
-        items = planner.plan([], [], CFG, n=30, seed=5)
+        items = planner.plan([], [], dict(CFG, enabled_scenes=list(SCENES)), n=30, seed=5)
         for a, b, c in zip(items, items[1:], items[2:]):
             self.assertFalse(a["scene"] == b["scene"] == c["scene"])
         for a, b in zip(items, items[1:]):
@@ -128,18 +128,28 @@ class LongFormTests(unittest.TestCase):
 
     def test_scene_modes(self):
         base = {"scene": "plinko", "seed": 4, "palette": "lava", "scale": "major", "root": "C", "hook": ""}
-        order = CFG["enabled_scenes"]
-        rounds = plan_rounds(dict(base, scene_mode="all"), CFG, 30, "wide", verbose=False)
+        cfg = dict(CFG, enabled_scenes=list(SCENES))  # must pass whatever is switched off in config.json
+        order = cfg["enabled_scenes"]
+        rounds = plan_rounds(dict(base, scene_mode="all"), cfg, 30, "wide", verbose=False)
         got = [r.spec["scene"] for r in rounds]
         start = order.index("plinko")
         self.assertEqual(got, [order[(start + i) % len(order)] for i in range(len(got))])
-        rounds = plan_rounds(dict(base, scene_mode="random"), CFG, 30, "wide", verbose=False)
+        rounds = plan_rounds(dict(base, scene_mode="random"), cfg, 30, "wide", verbose=False)
         got = [r.spec["scene"] for r in rounds]
         self.assertEqual(got[0], "plinko")
         self.assertTrue(all(a != b for a, b in zip(got, got[1:])))
         self.assertGreaterEqual(len(set(got)), 4)
         total = sum(r.duration for r in rounds)
         self.assertTrue(CFG["target_minutes"][0] * 60 <= total <= CFG["target_minutes"][1] * 60)
+
+    def test_own_scene_list_limits_the_mix(self):
+        only = ["lava_ice", "water_maze", "saw_obsidian"]
+        base = {"scene": "water_maze", "seed": 4, "palette": "lava", "scale": "major", "root": "C", "hook": "", "scenes": only}
+        got = [r.spec["scene"] for r in plan_rounds(dict(base, scene_mode="all"), CFG, 30, "wide", verbose=False)]
+        self.assertEqual(got, [["water_maze", "saw_obsidian", "lava_ice"][i % 3] for i in range(len(got))])
+        got = [r.spec["scene"] for r in plan_rounds(dict(base, scene_mode="random"), CFG, 30, "wide", verbose=False)]
+        self.assertEqual(set(got), set(only))
+        self.assertRaises(ValueError, scene_order, CFG, "plinko", ["no_such_scene"])
 
     def test_mixed_title(self):
         stats = {"rounds": 20, "minutes": 13, "scene_count": 7, "balls": 300, "chapters": [0, 30, 60]}

@@ -52,7 +52,7 @@ def plan_rounds(spec: dict, cfg: dict, fps: int, fmt: str | None = None, verbose
     rounds: list = []
     total, k, misses = 0.0, 0, 0
     base_seed = int(spec.get("seed", 1))
-    order = scene_order(cfg, spec["scene"])
+    order = scene_order(cfg, spec["scene"], spec.get("scenes"))
     mode = spec.get("scene_mode", "single")
     pick = random.Random(base_seed)
     while total < lo:
@@ -81,8 +81,13 @@ def plan_rounds(spec: dict, cfg: dict, fps: int, fmt: str | None = None, verbose
     return rounds
 
 
-def scene_order(cfg: dict, first: str) -> list:
-    order = [s for s in (cfg.get("enabled_scenes") or list(SCENES)) if s in SCENES] or list(SCENES)
+def scene_order(cfg: dict, first: str, only: list | None = None) -> list:
+    """Scenes a mixed video may use, starting with `first`. `only` is the video's own list
+    (`scenes` in the queue); without it every enabled scene is allowed."""
+    order = [s for s in (only or cfg.get("enabled_scenes") or list(SCENES)) if s in SCENES]
+    if only and not order:
+        raise ValueError(f"None of this video's scenes exist: {only}")
+    order = order or list(SCENES)
     if first in order:
         i = order.index(first)
         order = order[i:] + order[:i]

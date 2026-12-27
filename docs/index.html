@@ -308,6 +308,8 @@ function viewQueue() {
           h("input", { type: "radio", name: "mode-" + idx + "-" + it.id, value: val, disabled: !editable,
                        checked: (it.scene_mode || "single") === val,
                        onchange: () => { it.scene_mode = val; S.dirty = true; render(); } }), label))),
+      it.scenes?.length && (it.scene_mode || "single") !== "single" ? h("div", { class: "row small mute", style: "margin-top:6px" }, "Uses only: " + it.scenes.join(", "),
+        editable ? h("button", { onclick: () => { delete it.scenes; S.dirty = true; render(); } }, "Allow every enabled scene") : null) : null,
       h("div", { class: "grid", style: "margin-top:8px;grid-template-columns:1fr 1fr" },
         f("On-screen hook (your creative line)", h("input", { disabled: !editable, value: it.hook || "", maxlength: 60, oninput: set("hook") })),
         f("Title override (blank = auto from real stats)", h("input", { disabled: !editable, value: it.title || "", maxlength: 100, oninput: set("title") }))),

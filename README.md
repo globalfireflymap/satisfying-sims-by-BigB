@@ -29,7 +29,7 @@ queue/queue.json  --(daily.yml, cron)-->  sims/ renders MP4  --> YouTube (privat
 | `.github/workflows/daily.yml` | Cron + manual run. Keeps `buffer_days` videos scheduled ahead. |
 | `.github/workflows/preview.yml` | Draft render of any idea + unit tests. |
 | `docs/index.html` | Management dashboard (queue, schedule, settings, run history, run-now). |
-| `docs/lull_2d_sims.html` | Picture page for the 15 newer scenes plus `grow_ball`: switch each on or off for automatic videos, make a preview, or queue one. |
+| `docs/lull_2d_sims.html` | Picture page for the 15 newer scenes plus `grow_ball`: make a video from only these (pick which, random or one by one), switch each on or off for automatic videos, or keep the older scenes out of them. |
 
 ## Setup (about 30 minutes, once)
 

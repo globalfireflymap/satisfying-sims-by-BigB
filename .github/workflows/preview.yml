@@ -19,6 +19,15 @@ on:
         description: "Render the full 12-15 min video (slow). Unticked = one round only"
         type: boolean
         default: false
+      scene_mode:
+        description: "Scenes in a full-length video: only the scene above, random, or all one by one"
+        type: choice
+        options: ["single", "random", "all"]
+        default: "single"
+      scenes:
+        description: "Comma-separated scenes that random/all may use (blank = every enabled scene)"
+        required: false
+        default: ""
   pull_request:
     paths: ["sims/**", "requirements.txt"]
 
@@ -45,9 +54,11 @@ jobs:
           PALETTE: ${{ github.event.inputs.palette || 'neon' }}
           HOOK: ${{ github.event.inputs.hook || 'Will it fit?' }}
           FULL: ${{ github.event.inputs.full_length }}
+          MODE: ${{ github.event.inputs.scene_mode || 'single' }}
+          SCENES: ${{ github.event.inputs.scenes }}
         run: |
           SINGLE="--single"; if [ "$FULL" = "true" ]; then SINGLE=""; fi
-          python -m sims render --preview $SINGLE --scene "$SCENE" --seed "$SEED" \
+          python -m sims render --preview $SINGLE --scene "$SCENE" --seed "$SEED" --mode "$MODE" --scenes "$SCENES" \
             --palette "$PALETTE" --hook "$HOOK" --out out/preview.mp4
       - uses: actions/upload-artifact@v4
         with:
