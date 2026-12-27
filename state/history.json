@@ -278,6 +278,40 @@
       "status": "scheduled",
       "video_id": "vWkVC_WQTio",
       "url": "https://youtu.be/vWkVC_WQTio"
+    },
+    {
+      "id": "20261224-8031e",
+      "scene": "plinko",
+      "scene_mode": "random",
+      "palette": "neon",
+      "root": "G",
+      "scale": "pentatonic_minor",
+      "hook": "Pick a bin",
+      "title": "17 Kinds Of Oddly Satisfying Physics, 23 Rounds | 12 Min",
+      "publish_at": "2026-12-29T22:00:00Z",
+      "rendered_at": "2026-12-27T17:31:24Z",
+      "stats": {
+        "rounds": 23,
+        "minutes": 12,
+        "scene_count": 17,
+        "bounces": 142,
+        "balls": 4621,
+        "pendulums": 31,
+        "strings": 98,
+        "dots": 82,
+        "points": 64,
+        "cells": 1248,
+        "escapes": 39,
+        "merges": 84,
+        "tiny": 3000,
+        "squares": 21,
+        "flips": 710,
+        "maze_cells": 264
+      },
+      "duration": 741.33,
+      "status": "scheduled",
+      "video_id": "2aXn8HlVQsQ",
+      "url": "https://youtu.be/2aXn8HlVQsQ"
     }
   ]
 }
