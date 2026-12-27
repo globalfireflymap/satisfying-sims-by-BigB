@@ -157,6 +157,38 @@
       "notes": ""
     },
     {
+      "id": "20261227-2748f",
+      "scene": "saw_obsidian",
+      "seed": 371633,
+      "palette": "royal",
+      "scale": "lydian",
+      "root": "A",
+      "hook": "Will the blade survive?",
+      "title": "",
+      "params": {},
+      "scene_mode": "random",
+      "status": "queued",
+      "notes": "",
+      "scenes": [
+        "flytrap",
+        "saw_obsidian",
+        "magnets",
+        "unbreakable_metal",
+        "merge_rainbow",
+        "glass_core",
+        "giant_vs_tiny",
+        "vortex_lights",
+        "three_gates",
+        "river_pebbles",
+        "pearl_peel",
+        "squared_square",
+        "lava_ice",
+        "water_maze",
+        "shrinking_hoop",
+        "grow_ball"
+      ]
+    },
+    {
       "id": "20261224-8031e",
       "scene": "plinko",
       "seed": 816059,
