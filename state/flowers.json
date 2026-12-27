@@ -71,6 +71,30 @@
       "publish_at": "2026-12-30T00:15:00Z",
       "video_id": "W8aJ5fzKFSc",
       "url": "https://youtu.be/W8aJ5fzKFSc"
+    },
+    {
+      "id": "flower-short-20261227-143604",
+      "mode": "short",
+      "flower": "cherry_blossom",
+      "title": "Guess Which Cherry Blossom Opens Last: 1, 2 Or 3?",
+      "made_at": "2026-12-27T14:36:04Z",
+      "seconds": 49.0,
+      "status": "scheduled",
+      "publish_at": "2026-12-31T00:15:00Z",
+      "video_id": "h0M5xNXGC00",
+      "url": "https://youtube.com/shorts/h0M5xNXGC00"
+    },
+    {
+      "id": "flower-long-20261227-143949",
+      "mode": "long",
+      "flower": "mix",
+      "title": "1534 Flowers Bloom One By One | 13 Min Satisfying 10 Kinds Of Flowers",
+      "made_at": "2026-12-27T14:39:49Z",
+      "seconds": 810.0,
+      "status": "scheduled",
+      "publish_at": "2027-01-01T00:15:00Z",
+      "video_id": "dwuSTL_0WOI",
+      "url": "https://youtu.be/dwuSTL_0WOI"
     }
   ]
 }
