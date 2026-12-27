@@ -167,7 +167,7 @@
       "title": "",
       "params": {},
       "scene_mode": "random",
-      "status": "queued",
+      "status": "scheduled",
       "notes": "",
       "scenes": [
         "flytrap",

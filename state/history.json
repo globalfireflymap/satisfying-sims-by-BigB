@@ -244,6 +244,40 @@
       "status": "scheduled",
       "video_id": "_eIG83tW8K0",
       "url": "https://youtu.be/_eIG83tW8K0"
+    },
+    {
+      "id": "20261227-2748f",
+      "scene": "saw_obsidian",
+      "scene_mode": "random",
+      "palette": "royal",
+      "root": "A",
+      "scale": "lydian",
+      "hook": "Will the blade survive?",
+      "title": "12 Kinds Of Oddly Satisfying Physics, 24 Rounds | 12 Min",
+      "publish_at": "2026-12-28T22:00:00Z",
+      "rendered_at": "2026-12-27T13:43:00Z",
+      "stats": {
+        "rounds": 24,
+        "minutes": 12,
+        "scene_count": 12,
+        "bounces": 80,
+        "balls": 2400,
+        "merges": 211,
+        "tiles": 265,
+        "tiny": 9000,
+        "lights": 18,
+        "gates": 6,
+        "keys": 24,
+        "scores": 26,
+        "layers": 43,
+        "tests": 8,
+        "squares": 21,
+        "maze_cells": 264
+      },
+      "duration": 740.37,
+      "status": "scheduled",
+      "video_id": "vWkVC_WQTio",
+      "url": "https://youtu.be/vWkVC_WQTio"
     }
   ]
 }
