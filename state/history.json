@@ -312,6 +312,46 @@
       "status": "scheduled",
       "video_id": "2aXn8HlVQsQ",
       "url": "https://youtu.be/2aXn8HlVQsQ"
+    },
+    {
+      "id": "20261224-1dd11",
+      "scene": "polyrhythm",
+      "scene_mode": "all",
+      "palette": "gold",
+      "root": "C",
+      "scale": "major",
+      "hook": "Wait for them to land together",
+      "title": "The Most Satisfying 12 Minutes: 22 Physics Simulations",
+      "publish_at": "2026-12-30T22:00:00Z",
+      "rendered_at": "2026-12-28T21:42:36Z",
+      "stats": {
+        "rounds": 22,
+        "minutes": 12,
+        "scene_count": 22,
+        "bounces": 98,
+        "balls": 2200,
+        "dots": 90,
+        "points": 81,
+        "cells": 1689,
+        "escapes": 48,
+        "merges": 159,
+        "tiles": 132,
+        "tiny": 3000,
+        "lights": 9,
+        "gates": 3,
+        "keys": 12,
+        "rocks": 13,
+        "scores": 13,
+        "layers": 13,
+        "tests": 8,
+        "squares": 21,
+        "flips": 893,
+        "maze_cells": 312
+      },
+      "duration": 723.6,
+      "status": "scheduled",
+      "video_id": "Jz1oD4sZQ_c",
+      "url": "https://youtu.be/Jz1oD4sZQ_c"
     }
   ]
 }
