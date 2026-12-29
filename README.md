@@ -21,13 +21,15 @@ queue/queue.json  --(daily.yml, cron)-->  sims/ renders MP4  --> YouTube (privat
 | `sims/scenes.py` | 15 of the 30 scene types: `grow_ball`, `ring_escape`, `battle_royale`, `ball_multiply`, `brick_break`, `pendulum_wave`, `plinko`, `string_art`, `polyrhythm`, `polygon_countdown`, `dot_eater`, `laser_star`, `lissajous`, `paint_fill`, `escape_split`. Pure-Python physics (deterministic, seeded). 24 palettes in `sims/theory.py`. |
 | `sims/scenes_balls.py` | 9 more, built on ball collisions: `flytrap`, `magnets`, `merge_rainbow`, `glass_core`, `giant_vs_tiny`, `vortex_lights`, `three_gates`, `river_pebbles`, `shrinking_hoop`. The dense ones use `pymunk`. |
 | `sims/scenes_matter.py` | 6 more, about cutting, breaking and filling: `saw_obsidian`, `unbreakable_metal`, `pearl_peel`, `squared_square`, `lava_ice`, `water_maze`. |
-| `sims/audio.py` | Every collision becomes a bell note in the key/scale of that video. No samples, no licensed music. |
-| `sims/render.py` | Simulates rounds of the scene (new seed each, 20-60 s per round) until the video is 12-15 min (`target_minutes`), then draws with cairo and pipes to ffmpeg (1920x1080, 30 fps, loudness-normalised to -14 LUFS). Remove `target_minutes` and set `"format": "short"` to go back to single-round Shorts. |
+| `sims/nature.py` | Every collision becomes a soft wood, water, stone, glass or kalimba note in the key/scale of that video, over a quiet nature background (forest, brook, rain, ocean or fire). No samples, no licensed music. |
+| `sims/audio.py` | The older bell sound, still used by the flower videos. |
+| `sims/render.py` | Simulates rounds of the scene (new seed each, 20-60 s per round) until the video is 12-15 min (`target_minutes`), then draws with cairo and pipes to ffmpeg (1920x1080, 30 fps, levelled to -16 LUFS). Remove `target_minutes` and set `"format": "short"` to go back to single-round Shorts. |
 | `sims/schedule.py` | DST-safe slots in `America/New_York` (default 17:00). |
 | `sims/planner.py` | Fills the queue with *varied* videos (no 3 same scenes in a row, rotating palettes / keys / hooks). |
 | `sims/youtube.py` | Resumable upload with `status.publishAt`. |
 | `.github/workflows/daily.yml` | Cron + manual run. Keeps `buffer_days` videos scheduled ahead. |
 | `.github/workflows/preview.yml` | Draft render of any idea + unit tests. |
+| `.github/workflows/short.yml` | One vertical Short of any animation with 1-10 reps, attached to the run (no upload). |
 | `docs/index.html` | Management dashboard (queue, schedule, settings, run history, run-now). |
 | `docs/lull_2d_sims.html` | Picture page for the 15 newer scenes plus `grow_ball`: make a video from only these (pick which, random or one by one), switch each on or off for automatic videos, or keep the older scenes out of them. |
 
@@ -117,6 +119,7 @@ eight pulls. `eiffel/story.py` holds the timing. `.github/workflows/eiffel.yml` 
 ```bash
 pip install -r requirements.txt       # also needs ffmpeg + libcairo2 + fonts-dejavu-core
 python -m sims render --scene ring_escape --seed 5 --preview --out out/t.mp4
+python -m sims render --scene plinko --reps 3 --out out/short.mp4   # vertical Short, 3 rounds, under 3 minutes
 python -m sims plan --days 14
 python -m sims schedule --n 10
 python -m sims run-next --dry-run --count 1

@@ -8,7 +8,8 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sims import metadata, planner  # noqa: E402
-from sims.render import _round_stats, plan_rounds, scene_order, simulate_spec  # noqa: E402
+from sims import nature  # noqa: E402
+from sims.render import SHORT_MAX, _round_stats, plan_rounds, plan_short, scene_order, simulate_spec  # noqa: E402
 from sims.scenes import SCENES  # noqa: E402
 from sims.theory import PALETTES  # noqa: E402
 from sims.schedule import next_slots, parse_iso, pick_slot  # noqa: E402
@@ -123,7 +124,9 @@ class LongFormTests(unittest.TestCase):
             self.assertIn(scene, metadata.LEADS)
             self.assertIn(scene, metadata.SCENE_LABEL)
             self.assertEqual(rounds[0].hook, "x")
-            self.assertTrue(all(r.hook == "" for r in rounds[1:]))
+            self.assertTrue(all(r.hook in planner.HOOKS[scene] for r in rounds[1:]))
+            looks = [r.spec["palette"] for r in rounds]
+            self.assertTrue(all(a != b for a, b in zip(looks, looks[1:])))  # new colours every round
             self.assertTrue(all(r.spec["scene"] == scene for r in rounds))  # default: only this scene
 
     def test_scene_modes(self):
@@ -156,6 +159,59 @@ class LongFormTests(unittest.TestCase):
         m = metadata.build({"id": "t-mix", "scene": "plinko", "scale": "major", "root": "C"}, stats, CFG)
         self.assertNotIn("{", m["title"])
         self.assertIn("13", m["title"])
+
+
+class ShortTests(unittest.TestCase):
+    def check(self, scenes, reps):
+        for scene in scenes:
+            spec = {"scene": scene, "seed": 5, "palette": "neon", "scale": "major", "root": "C", "hook": "x",
+                    "format": "short", "reps": reps}
+            rounds = plan_short(spec, CFG, 30, verbose=False)
+            self.assertEqual(len(rounds), reps, scene)
+            self.assertLessEqual(sum(r.duration for r in rounds), SHORT_MAX + .1, scene)
+            self.assertLessEqual(rounds[0].speed, 1.9, scene)
+            self.assertEqual(len({r.seed_used for r in rounds}), reps)
+            stats = dict(rounds[0].stats, reps=reps)
+            m = metadata.build(dict(spec, id="s-" + scene), stats, CFG)
+            self.assertIn("#shorts", m["description"])
+            self.assertNotIn("{", m["title"])
+
+    def test_one_rep_of_every_scene(self):
+        self.check(SCENES, 1)
+
+    def most(self, part):
+        self.check([s for s in SCENES if s not in ("river_pebbles", "flytrap")][part::4], 10)
+
+    def test_most_reps_still_fit_1(self):
+        self.most(0)
+
+    def test_most_reps_still_fit_2(self):
+        self.most(1)
+
+    def test_most_reps_still_fit_3(self):
+        self.most(2)
+
+    def test_most_reps_still_fit_4(self):
+        self.most(3)
+
+    def test_slow_scenes(self):
+        self.check(["river_pebbles", "flytrap"], 4)
+
+
+class NatureTests(unittest.TestCase):
+    def test_every_scene_has_a_sound_and_places_loop_without_a_click(self):
+        self.assertEqual(set(nature.SCENES), set(SCENES))
+        for place in (*nature.PLACES, "fire"):
+            loop = nature.Ambience(place, 3).loop
+            step = abs(loop[1:] - loop[:-1]).max()
+            self.assertLessEqual(abs(loop[0] - loop[-1]).max(), step, place)
+
+    def test_busy_moments_do_not_get_louder_and_louder(self):
+        def rms(per_second):
+            ev = [{"t": k / per_second, "kind": "note", "deg": k % 9, "vel": .8, "pan": 0} for k in range(4 * per_second)]
+            y = nature.render_round(ev, 4, "major", "C", "plinko")
+            return float((y ** 2).mean() ** .5)
+        self.assertLess(rms(60), 2.2 * rms(4))
 
 
 class RunOverrideTests(unittest.TestCase):

@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from sims.audio import SR, _reverb
+from sims.nature import Ambience
 
 from . import story as S
 
@@ -33,7 +34,7 @@ def crash(size, rng):
     f0 = 95 - 45 * size
     boom = np.sin(2 * np.pi * (f0 * t + 60 * (1 - np.exp(-t * 18)) / 18)) * np.exp(-t * (7 - 4 * size))
     thud = band(n, 30, 420 - 180 * size, rng) * np.exp(-t * (11 - 6 * size)) * .5
-    rattle = band(n, 900, 5200, rng) * np.exp(-t * (13 - 7 * size)) * .16
+    rattle = band(n, 600, 3200, rng, .5) * np.exp(-t * (13 - 7 * size)) * .13
     base = 260 - 130 * size
     ring = metal(base * np.array([1, 1.51, 2.27, 2.93, 4.11, 5.43]) * rng.uniform(.93, 1.07, 6),
                  np.array([3, 3.6, 4.5, 6, 8, 10]), dur, rng) * .42
@@ -78,9 +79,7 @@ def render(sim, seed=4):
     # outdoor air: there at the start and the end, silent for the last seconds
     air = curve(lambda t: S.ease(t / 2) * (1 - .97 * S.ease((t - 67.3) / .5) * (1 - S.ease((t - 70) / 1)))
                 * (1 - S.ease((t - 159) / 3)))
-    swell = 1 + .35 * np.sin(2 * np.pi * tt / 7.3) + .2 * np.sin(2 * np.pi * tt / 3.1)
-    for ch in range(2):
-        out[:, ch] += band(N, 120, 900, rng, .6) * air * swell * .012
+    out += Ambience("forest", 8, .02).part(0, N) * air[:, None]        # breeze, leaves and far birds
 
     # the tower appears
     n = int(1.7 * SR)
@@ -100,17 +99,17 @@ def render(sim, seed=4):
     which = curve(lambda t: sum(.05 * np.sin(t * 2.1 + i) for i, c in enumerate(S.CUTS) if c[1] <= t < c[2]))
     f = 28 + 172 * speed * (1 - .14 * load + which)
     ph = 2 * np.pi * np.cumsum(f) / SR
-    motor = sum(np.sin(ph * h + h) / h ** .9 for h in (1, 2, 3, 4, 6, 9))
+    motor = sum(np.sin(ph * h + h) / h ** .9 for h in (1, 2, 3, 4))
     whine = np.sin(ph * 13) * .5 + np.sin(ph * 13.07) * .4
     on = curve(lambda t: S.ease((t - 9.6) / .8) * (1 - S.ease((t - 66.6) / .9)))
     pos = curve(lambda t: (S.saw_pos(t) or (0,))[0])
     pan = np.clip((pos - S.CX) / 1100, -.8, .8)
     rough = band(N, 3, 14, rng, .5)
-    grind = band(N, 1700, 6800, rng, .4) * (1 + .4 * np.clip(rough, -1.5, 2)) * .10
-    grind += sum(np.sin(ph * r + 2 * np.sin(ph * .5)) for r in (7.3, 10.9, 16.7)) * .06
+    grind = band(N, 700, 2600, rng, .6) * (1 + .4 * np.clip(rough, -1.5, 2)) * .045
+    grind += sum(np.sin(ph * r + 2 * np.sin(ph * .5)) for r in (2.3, 3.9, 5.7)) * .014
     grind += band(N, 45, 110, rng) * .10                # low structural vibration
-    crackle = band(N, 4000, 11000, rng) * (rng.random(N // 400 + 1).repeat(400)[:N] > .8) * .07
-    saw = motor * on * (.022 + .055 * speed) + whine * on * speed ** 3 * .035 + (grind + crackle) * load * .85
+    crackle = band(N, 2500, 6500, rng, .5) * (rng.random(N // 400 + 1).repeat(400)[:N] > .9) * .05
+    saw = motor * on * (.012 + .016 * speed) + whine * on * speed ** 3 * .003 + (grind + crackle) * load * .48
     out[:, 0] += saw * np.sqrt((1 - pan) / 2) * 1.2
     out[:, 1] += saw * np.sqrt((1 + pan) / 2) * 1.2
     del motor, whine, grind, crackle, saw, rough
@@ -139,7 +138,7 @@ def render(sim, seed=4):
     e = (cs[k:] - cs[:-k]) / k
     ph = 2 * np.pi * np.cumsum(46 + 52 * e) / SR
     crane = sum(np.sin(ph * h + h * h) / h for h in (1, 2, 3, 5, 8)) + band(N, 200, 900, rng) * .25
-    crane *= e * .085
+    crane *= e * .04
     out[:, 0] += crane * .75
     out[:, 1] += crane * 1.0
     del crane
@@ -154,13 +153,13 @@ def render(sim, seed=4):
         ph = 2 * np.pi * np.cumsum(85 + (150 + 60 * weight) * u ** 1.5) / SR
         y = (np.sin(ph) + .6 * np.sin(2.01 * ph) + .3 * np.sin(3.02 * ph)) * (.25 + .75 * u) + \
             band(n, 700, 2400, rng) * .15 * u
-        seg(p["taut"], 0, y, .07 + .05 * weight, a=.2, r=.01)
+        seg(p["taut"], 0, y, .03 + .03 * weight, a=.2, r=.01)
         for j in range(2 + (k == 6)):
             q = d / (2 + (k == 6))
             seg(p["taut"] + j * q, 0, creak(q, 14 + 6 * j, 34 + 14 * j, rng), .12 + .14 * weight)
         n = int(.5 * SR)                                # snap
         t = np.arange(n) / SR
-        put(band(n, 1200, 9000, rng) * np.exp(-t * 45) * .45, p["snap"], .8, x)
+        put(band(n, 900, 5000, rng, .5) * np.exp(-t * 45) * .35, p["snap"], .8, x)
         put(metal(np.array([640, 1010, 1730, 2790, 4100]) * (1.25 - .4 * weight), np.array([7, 8, 10, 14, 18]), .9, rng),
             p["snap"], .5 + .25 * weight, x)
         n = int(.9 * SR)                                # air as it falls
@@ -170,7 +169,7 @@ def render(sim, seed=4):
     # every contact in the simulation
     for ev in sim["sounds"]:
         if ev["kind"] == "clink":
-            b = rng.uniform(1500, 3600)
+            b = rng.uniform(1000, 2300)
             y = metal(b * np.array([1, 1.52, 2.31, 3.17]), np.array([14, 18, 24, 32]), .35, rng)
             put(y, ev["t"], .05 + .16 * min(1, ev["power"]), ev["x"])
         else:

@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from . import planner
 from .pipeline import load_json, run_next, save_json
-from .render import render_spec
+from .render import MAX_REPS, render_spec
 from .scenes import SCENES
 from .schedule import next_slots
 
@@ -39,6 +39,8 @@ def main(argv=None) -> int:
     r.add_argument("--scenes", default="",
                    help="comma-separated scenes that --mode random/all may use (default: every enabled scene)")
     r.add_argument("--single", action="store_true", help="one round only (quick look), not the full 12-15 min video")
+    r.add_argument("--reps", type=int, default=0,
+                   help="make a vertical Short with this many rounds of --scene (1-10) instead of a normal video")
     r.add_argument("--out", default="out/test.mp4")
 
     n = sub.add_parser("run-next", help="daily job")
@@ -65,6 +67,12 @@ def main(argv=None) -> int:
             ap.error(f"unknown scene(s): {', '.join(unknown)}")
         spec = {"id": "manual", "scene": a.scene, "seed": a.seed, "palette": a.palette, "scale": a.scale,
                 "root": a.root, "hook": a.hook, "scene_mode": a.mode, "scenes": only}
+        if a.scene not in SCENES:
+            ap.error(f"unknown scene: {a.scene}")
+        if a.reps:
+            if not 1 <= a.reps <= MAX_REPS:
+                ap.error(f"--reps must be 1 to {MAX_REPS}")
+            spec.update(format="short", reps=a.reps)
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         render_spec(spec, cfg, a.out, preview=a.preview, single=a.single)
     elif a.cmd == "run-next":

@@ -94,6 +94,31 @@ class Film:
         c.fill()
         return s
 
+    def _sky(self, t):
+        """Slow clouds, and birds that cross now and then."""
+        c = self.c
+        for x, y, w in ((300, 190, 1.0), (1180, 300, .7), (1750, 150, .85)):
+            c.save()
+            c.translate((x + t * 3.2 * w) % 2300 - 190, y)
+            c.scale(w, w)
+            c.set_source_rgba(1, 1, 1, .5)
+            c.new_path()
+            for dx, dy, r in ((-70, 8, 30), (-28, -12, 44), (28, -6, 38), (74, 10, 27)):
+                c.new_sub_path()
+                c.arc(dx, dy, r, 0, TAU)
+            c.rectangle(-72, 6, 146, 31)
+            c.fill()
+            c.restore()
+        for t0, y0, way in ((2, 230, 1), (29, 330, -1), (77, 250, -1), (104, 300, 1), (136, 260, -1)):
+            s = t - t0
+            if not 0 < s < 17:
+                continue
+            for i in range(5):                          # a loose V
+                x = (-60 if way > 0 else S.W + 60) + way * (s * 135 - abs(i - 2) * 38)
+                y = y0 + (i - 2) * 24 + 16 * math.sin(s * .8 + i)
+                flap = 8 * math.sin(s * 9 + i * 1.3)
+                self._line(3, (.25, .30, .38), (x - 13, y - flap), (x, y), (x + 13, y - flap))
+
     # -- iron -----------------------------------------------------------------------
     def _line(self, w, col, *pts):
         c = self.c
@@ -472,6 +497,7 @@ class Film:
         c.set_source_surface(self.bg, 0, 0)
         c.paint()
         c.scale(self.pw / S.W, self.ph / S.H)
+        self._sky(min(t, S.STILL))
         self._crane_back(t)
         self._tower(t)
         self._pieces(f)
@@ -481,6 +507,9 @@ class Film:
         self._rig(t, f)
         self._label("THE EIFFEL TOWER", 1022, 40, S.ease((t - 1.8) / .6) * (1 - S.ease((t - 7) / .8)))
         self._label("THE EIFFEL TOWER: 8 CRANE PULLS", 400, 62, S.ease((t - 153) / 1.0))
+        for p in S.PULLS:
+            a = S.ease((t - max(p["t0"], 73.5)) / .4) * (1 - S.ease((t - p["t0"] - 9.4) / .5))
+            self._label(f"PULL {p['k'] + 1} / 8", 1022, 36, a)
         self.surface.flush()
         return self.surface.get_data()
 

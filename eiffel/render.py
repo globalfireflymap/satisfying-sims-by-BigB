@@ -6,13 +6,13 @@ from __future__ import annotations
 import argparse
 import multiprocessing as mp
 import os
-import re
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 
 from sims.audio import write_wav
+from sims.render import loudness
 
 from . import sound
 from .film import Film
@@ -40,12 +40,6 @@ def _piece(task):
     if p.wait():
         raise RuntimeError("ffmpeg failed")
     return b - a
-
-
-def loudness(wav):
-    log = subprocess.run(["ffmpeg", "-hide_banner", "-i", wav, "-af", "ebur128", "-f", "null", "-"],
-                         capture_output=True, text=True, check=True).stderr
-    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])
 
 
 def main():
@@ -79,7 +73,7 @@ def main():
                     print(f"  {done}/{sim['frames']} frames, {time.time() - start:.0f} s", flush=True)
         wav = str(Path(tmp) / "a.wav")
         write_wav(wav, sound.render(sim))
-        gain = -15 - loudness(wav)                      # one fixed gain, so quiet moments stay quiet
+        gain = -16 - loudness(wav)                      # one fixed gain, so quiet moments stay quiet
         listing = Path(tmp) / "list.txt"
         listing.write_text("".join(f"file '{Path(t[4]).name}'\n" for t in tasks))
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", str(listing), "-i", wav,

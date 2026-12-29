@@ -100,6 +100,8 @@ def run_next(root: Path, count: int | None = None, dry_run: bool = False, mode: 
                    "publish_at": slot_iso, "rendered_at": to_iso(datetime.now(timezone.utc)),
                    "stats": {k: v for k, v in info["stats"].items() if k != "chapters"},
                    "duration": info["duration"]}
+            if spec.get("format") == "short":
+                rec.update(format="short", reps=info["stats"].get("reps", 1))
             if mode == "api":
                 from . import youtube
                 up = youtube.upload(str(out_path), meta, slot_iso, cfg, log=log)

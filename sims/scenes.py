@@ -37,6 +37,7 @@ class BaseScene:
         self._bp = 0
         self.climax_t = None
         self.round_label = ""
+        self.speed = 1.0  # playback speed; above 1 only when a Short has to fit into 3 minutes
 
     # -- helpers -----------------------------------------------------------
     def p(self, key, default):
@@ -54,13 +55,24 @@ class BaseScene:
 
     @property
     def duration(self) -> float:
-        return len(self.frames) / self.fps
+        return self.n_drawn / self.fps
+
+    @property
+    def n_drawn(self) -> int:
+        """Frames in the video (fewer than simulated when playback is faster)."""
+        return int(len(self.frames) / self.speed)
 
     # -- frame drawing -----------------------------------------------------
     def draw(self, stage: D.Stage, i: int):
         t = i / self.fps
         stage.begin()
         ctx = stage.ctx
+        ctx.save()
+        if self.climax_t is not None and 0 <= t - self.climax_t < 1.0:  # a small push-in when it all comes together
+            k = 1 + 0.045 * math.sin(math.pi * min(1.0, (t - self.climax_t) / 0.09) / 2) * math.exp(-5 * (t - self.climax_t))
+            ctx.translate(self.W / 2, self.H / 2)
+            ctx.scale(k, k)
+            ctx.translate(-self.W / 2, -self.H / 2)
         self.draw_scene(ctx, i, t)
         while self._bp < len(self.bursts) and self.bursts[self._bp]["t"] <= t:
             b = self.bursts[self._bp]
@@ -69,9 +81,11 @@ class BaseScene:
                 self.particles.ripple(b["x"], b["y"], b["color"], b["r"])
             else:
                 self.particles.burst(b["x"], b["y"], b["colors"], b["n"], b["speed"], self.rng)
-        self.particles.update(1.0 / self.fps)
+        self.particles.update(self.speed / self.fps)
         self.particles.draw(ctx)
+        ctx.restore()
         self.draw_hud(ctx, i, t)
+        self.draw_progress(ctx, t)
 
     def draw_hud(self, ctx, i, t):
         W, H = self.W, self.H
@@ -89,6 +103,20 @@ class BaseScene:
         if self.climax_t is not None and t >= self.climax_t:
             k = min(1.0, (t - self.climax_t) / 0.25)
             D.text(ctx, self.final_text(), W / 2, H * 0.17 if H > W else H * 0.14, big * 0.1, color=lighten(self.palette["wall"], 0.3), alpha=k)
+
+    def draw_progress(self, ctx, t):
+        """A thin line that is full at the finale, so there is always something coming."""
+        end = self.climax_t or max(1e-6, len(self.frames) / self.fps)
+        h, x, y, w = 0.009 * min(self.W, self.H), 0, 0, self.W
+        y = self.H - h
+        if self.H > self.W:  # in a Short the app covers the bottom edge: a short bar under the round number instead
+            x, y, w = self.W * 0.34, self.H * 0.063, self.W * 0.32
+        ctx.set_source_rgba(1, 1, 1, 0.14)
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        ctx.set_source_rgba(*self.palette["wall"], 0.9)
+        ctx.rectangle(x, y, w * min(1.0, t / end), h)
+        ctx.fill()
 
     def hud_text(self, i, t) -> str:
         return ""
@@ -995,7 +1023,7 @@ class StringArt(BaseScene):
         return "COMPLETE!"
 
     def draw_scene(self, ctx, i, t):
-        x, y = self.frames[i]
+        x, y = self.frames[min(i, int((self.climax_t or 1e9) * self.fps))]  # stays put once the art is complete
         cx, cy, R = self.cx, self.cy, self.R
         wall = self.palette["wall"]
         D.glow(ctx, cx, cy, R * 1.35, wall, 0.08)

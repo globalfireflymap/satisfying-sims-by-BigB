@@ -51,6 +51,16 @@
 </header>
 <main>
   <div id="msg" role="status" aria-live="polite"></div>
+  <section id="shorts">
+    <h2>Make a Short</h2>
+    <p class="hint">A vertical video of one animation, always under 3 minutes. Every rep plays out differently, with new colours.</p>
+    <div class="row" style="margin-top:14px">
+      <label class="check">Animation <select id="sscene"></select></label>
+      <label class="check">Reps <select id="sreps"></select></label>
+      <span class="hint" id="slen"></span></div>
+    <fieldset><legend>Opening line (leave empty for a surprise)</legend><input id="shook" maxlength="60" size="40" style="max-width:100%" aria-label="Opening line" placeholder="Surprise me"></fieldset>
+    <div class="row" style="margin-top:14px"><button id="smake" class="primary">Make Short</button><button id="squeue">Add to YouTube queue</button><span class="hint" id="sstate"></span></div>
+  </section>
   <section>
     <h2>Make a Lull video</h2>
     <p class="hint">One full-length video that uses only the animations ticked here.</p>
@@ -66,7 +76,7 @@
   <label class="check" style="margin:8px 0"><input type="checkbox" id="only"> Use only Lull animations (keeps out the 14 older scenes)</label>
   <p class="hint">Automatic videos are the auto-planned ones and any queued video set to random or all scenes without its own list. A video queued for one scene is always made, even if that scene is switched off here.</p>
   <div class="cards" id="cards"></div>
-  <section><div class="row"><h2>Recent previews</h2><button id="refresh">Refresh</button></div><div class="scroll" id="runs"></div></section>
+  <section><div class="row"><h2>Recent Shorts and previews</h2><button id="refresh">Refresh</button></div><div class="scroll" id="runs"></div></section>
   <div class="save"><button id="save" class="primary">Save switches</button><button id="all">All on</button><button id="none">All off</button><span class="hint" id="state"></span></div>
 </main>
 <script>
@@ -91,6 +101,23 @@ const SCENES = [  // [scene name in sims/, title, what happens, hooks for the op
   ["grow_ball", "It Grows With Every Bounce", "One ball grows on every bounce until it fills the circle.", ["It grows with every bounce", "Will it fit in the circle?", "Wait for the last note"]]
 ];
 const OLDER = ["ring_escape", "battle_royale", "ball_multiply", "brick_break", "pendulum_wave", "plinko", "string_art", "polyrhythm", "polygon_countdown", "dot_eater", "laser_star", "lissajous", "paint_fill", "escape_split"];
+const OLD_INFO = {  // title and opening lines of the older scenes, for Shorts
+  ring_escape: ["Ring Escape", ["Can the ball escape every ring?", "Find the gap"]],
+  battle_royale: ["Battle Royale", ["Only one ball survives", "Pick your winner"]],
+  ball_multiply: ["Ball Multiply", ["Every bounce adds a ball", "1 ball becomes many"]],
+  brick_break: ["Brick Break", ["No paddle, just physics", "Wait for the last brick"]],
+  pendulum_wave: ["Pendulum Wave", ["Watch the waves form", "Will they line up again?"]],
+  plinko: ["Plinko", ["Where will the balls land?", "Watch the curve build itself"]],
+  string_art: ["String Art", ["Every bounce ties a string", "What will it draw?"]],
+  polyrhythm: ["Polyrhythm", ["Wait until they all land together", "Pick a lane"]],
+  polygon_countdown: ["Polygon Countdown", ["It keeps losing sides", "Wait for the triangle"]],
+  dot_eater: ["Dot Eater", ["It grows with every dot", "Will it eat them all?"]],
+  laser_star: ["Laser Star", ["One laser, one star", "Watch the star appear"]],
+  lissajous: ["Lissajous", ["Watch math draw itself", "Wait for the loop to close"]],
+  paint_fill: ["Paint Fill", ["Every square gets painted", "Which square is last?"]],
+  escape_split: ["Escape Split", ["Every escape makes two more", "Find the gap"]]
+};
+const ANY = [...SCENES.map(s => [s[0], s[1], s[3]]), ...OLDER.map(id => [id, ...OLD_INFO[id]])];
 const PALETTES = ["neon", "sunset", "mint", "candy", "ocean", "mono", "forest", "lava", "aurora", "pastel", "cyber", "gold", "midnight", "coral", "lime", "berry", "ice", "retro", "sakura", "mocha", "toxic", "royal", "peach", "storm"];
 const ROOTS = ["C", "D", "E", "F", "G", "A", "Bb"], SCALES = ["pentatonic_major", "pentatonic_minor", "major", "dorian", "lydian"];
 const S = { repo: "", branch: "main", token: "", on: null, only: false, saved: "", upload: "", busy: false };
@@ -212,13 +239,34 @@ const mixPreview = () => work(async () => {
     say("Started a full-length, low-res preview. Nothing is uploaded. It appears under Recent previews."); setTimeout(loadRuns, 6000);
   } catch (e) { say("Not started: " + why(e, "Actions: read and write"), "err"); }
 });
+const shortPick = () => { const [id, title, hooks] = ANY.find(s => s[0] === $("#sscene").value); return { id, title, reps: +$("#sreps").value, hook: $("#shook").value.trim() || rnd(hooks) }; };
+const many = n => n + (n === 1 ? " rep" : " reps");
+const makeShort = () => work(async () => {
+  const s = shortPick();
+  try {
+    await gh("/actions/workflows/short.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: S.branch,
+      inputs: { scene: s.id, reps: String(s.reps), seed: String(1 + Math.floor(Math.random() * 99999)), palette: rnd(PALETTES), hook: s.hook } }) });
+    say("Started a Short of " + s.title + " with " + many(s.reps) + ". It takes about 5 to 15 minutes and is not uploaded. Open it under Recent Shorts and previews to download it."); setTimeout(loadRuns, 6000);
+  } catch (e) { say("Not started: " + why(e, "Actions: read and write"), "err"); }
+});
+const queueShort = () => {
+  const s = shortPick();
+  if (!confirm("Add a Short of " + s.title + " with " + many(s.reps) + " to the end of the queue?" + upload())) return;
+  return work(async () => {
+    try { const ahead = await addItem(s.id, [s.hook], { format: "short", reps: s.reps }); say("The " + s.title + " Short is in the queue, with " + ahead + " waiting before it."); }
+    catch (e) { say("Not queued: " + why(e, "Contents: read and write"), "err"); }
+  });
+};
+const shortFrom = id => { $("#sscene").value = id; paint(); $("#shorts").scrollIntoView({ behavior: "smooth" }); $("#sreps").focus(); };
 async function loadRuns() {
   if (!S.on) return;
   try {
-    const runs = (await gh("/actions/workflows/preview.yml/runs?event=workflow_dispatch&per_page=6")).workflow_runs;
-    $("#runs").replaceChildren(runs.length ? h("table", {}, h("tr", {}, ["Started", "Result", ""].map(x => h("th", {}, x))), runs.map(r => h("tr", {},
-      h("td", {}, new Date(r.created_at).toLocaleString()), h("td", {}, (r.conclusion || r.status).replace(/_/g, " ")),
-      h("td", {}, h("a", { href: r.html_url, target: "_blank", rel: "noopener" }, "Open run and download"))))) : h("p", { class: "hint" }, "No previews yet."));
+    const lists = await Promise.all(["short.yml", "preview.yml"].map(w => gh("/actions/workflows/" + w + "/runs?event=workflow_dispatch&per_page=6")
+      .catch(e => { if (e.status === 404) return { workflow_runs: [] }; throw e; })));  // 404: that workflow is not on this branch yet
+    const runs = lists.flatMap(l => l.workflow_runs).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10);
+    $("#runs").replaceChildren(runs.length ? h("table", {}, h("tr", {}, ["Video", "Started", "Result", ""].map(x => h("th", {}, x))), runs.map(r => h("tr", {},
+      h("td", {}, r.display_title || r.name), h("td", {}, new Date(r.created_at).toLocaleString()), h("td", {}, (r.conclusion || r.status).replace(/_/g, " ")),
+      h("td", {}, h("a", { href: r.html_url, target: "_blank", rel: "noopener" }, "Open run and download"))))) : h("p", { class: "hint" }, "Nothing here yet."));
   } catch (e) { say("Could not load previews: " + e.message, "err"); }
 }
 function render() {
@@ -227,6 +275,7 @@ function render() {
     h("div", { class: "body" }, h("h2", {}, s[1]), h("p", { class: "hint" }, s[2]),
       h("label", { class: "check" }, h("input", { type: "checkbox", "data-scene": s[0], onchange: e => { S.on[e.target.checked ? "add" : "delete"](s[0]); paint(); } }), "Use in automatic videos"),
       h("div", { class: "row" }, h("button", { class: "act", "aria-label": "Make preview of " + s[1], onclick: () => preview(s) }, "Make preview"),
+        h("button", { class: "act", "aria-label": "Make Short of " + s[1], onclick: () => shortFrom(s[0]) }, "Make Short"),
         h("button", { class: "act", "aria-label": "Add " + s[1] + " to queue", onclick: () => enqueue(s) }, "Add to queue"))))));
   paint();
 }
@@ -237,6 +286,10 @@ function paint() {
   $("#first").replaceChildren(h("option", { value: "" }, "Surprise me"), ...SCENES.filter(s => picks.includes(s[0])).map(s => h("option", { value: s[0] }, s[1])));
   $("#first").value = picks.includes(first) ? first : "";
   $("#mixstate").textContent = !S.on ? "Connect to use this." : picks.length ? picks.length + " of " + SCENES.length + " animations" : "Tick at least one animation.";
+  document.querySelectorAll("#shorts select,#shorts input,#shorts button").forEach(b => { b.disabled = off; });
+  const reps = +$("#sreps").value, span = s => s < 60 ? s + " s" : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  $("#slen").textContent = "About " + span(reps * 17) + " to " + span(Math.min(175, reps * 45)) + " long";
+  $("#sstate").textContent = S.on ? "" : "Connect to use this.";
   $("#only").disabled = off; $("#only").checked = S.only;
   document.querySelectorAll("[data-scene]").forEach(b => { b.disabled = off; b.checked = !!S.on && S.on.has(b.dataset.scene); });
   document.querySelectorAll(".act,#all,#none,#refresh").forEach(b => { b.disabled = off; });
@@ -245,6 +298,10 @@ function paint() {
 }
 const setAll = on => { SCENES.forEach(([id]) => S.on[on ? "add" : "delete"](id)); paint(); };
 $("#picks").append(...SCENES.map(([id, title]) => h("label", { class: "check" }, h("input", { type: "checkbox", "data-pick": id, checked: true, onchange: paint }), title)));
+const group = (label, list) => h("optgroup", { label }, list.map(s => h("option", { value: s[0] }, s[1])));
+$("#sscene").append(group("Lull animations", ANY.slice(0, SCENES.length)), group("Older animations", ANY.slice(SCENES.length)));
+$("#sreps").append(...Array.from({ length: 10 }, (_, i) => h("option", { value: i + 1, selected: i === 2 }, i + 1)));
+$("#sreps").addEventListener("change", paint); $("#smake").addEventListener("click", makeShort); $("#squeue").addEventListener("click", queueShort);
 const tickAll = on => { document.querySelectorAll("[data-pick]").forEach(b => { b.checked = on; }); paint(); };
 $("#pickall").addEventListener("click", () => tickAll(true)); $("#picknone").addEventListener("click", () => tickAll(false));
 $("#mixnow").addEventListener("click", mixNow); $("#mixqueue").addEventListener("click", mixQueue); $("#mixpreview").addEventListener("click", mixPreview);
