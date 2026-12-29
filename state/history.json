@@ -352,6 +352,39 @@
       "status": "scheduled",
       "video_id": "Jz1oD4sZQ_c",
       "url": "https://youtu.be/Jz1oD4sZQ_c"
+    },
+    {
+      "id": "20261224-255df",
+      "scene": "paint_fill",
+      "scene_mode": "random",
+      "palette": "ocean",
+      "root": "A",
+      "scale": "pentatonic_minor",
+      "hook": "Watch the last square",
+      "title": "14 Kinds Of Oddly Satisfying Physics, 21 Rounds | 12 Min",
+      "publish_at": "2026-12-31T22:00:00Z",
+      "rendered_at": "2026-12-29T19:03:11Z",
+      "stats": {
+        "rounds": 21,
+        "minutes": 12,
+        "scene_count": 14,
+        "bounces": 40,
+        "balls": 119,
+        "strings": 76,
+        "dots": 95,
+        "points": 164,
+        "cells": 3704,
+        "escapes": 36,
+        "tiles": 266,
+        "rocks": 26,
+        "layers": 14,
+        "squares": 21,
+        "flips": 1025
+      },
+      "duration": 731.67,
+      "status": "scheduled",
+      "video_id": "jR1FNchTwCo",
+      "url": "https://youtu.be/jR1FNchTwCo"
     }
   ]
 }
