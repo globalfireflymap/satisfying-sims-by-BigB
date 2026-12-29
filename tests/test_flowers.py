@@ -122,6 +122,22 @@ class PadTests(unittest.TestCase):
         self.assertLess(np.abs(long[:50]).max() + np.abs(long[-50:]).max(), .01)
 
 
+class NatureSoundTests(unittest.TestCase):
+    def test_every_flower_has_a_sound(self):
+        from flowers.render import SOUND
+        from sims.nature import Ambience, _MODES
+        self.assertEqual(set(SOUND), set(jobs.FLOWERS))
+        for kind, place in SOUND.values():
+            self.assertTrue(kind == "drop" or kind in _MODES)
+            self.assertTrue(hasattr(Ambience, "_" + place))
+
+    def test_background_of_a_short_loops_without_a_click(self):
+        from sims.nature import Ambience
+        y = Ambience("brook", 2).circle(44100 * 41)
+        self.assertEqual(len(y), 44100 * 41)
+        self.assertLessEqual(np.abs(y[0] - y[-1]).max(), np.abs(np.diff(y, axis=0)).max())
+
+
 class TotalTests(unittest.TestCase):
     def test_choices(self):
         import random

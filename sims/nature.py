@@ -76,12 +76,13 @@ def thump(kind: str, vel: float, rng) -> np.ndarray:
     return y * vel * (1 - np.exp(-t / .003))
 
 
-def render_round(events, duration: float, scale: str, root: str, scene: str, seed: int = 0) -> np.ndarray:
-    """Float stereo array (n, 2) of one round's hits, without the background."""
+def render_round(events, duration: float, scale: str, root: str, scene: str, seed: int = 0,
+                 kind: str | None = None) -> np.ndarray:
+    """Float stereo array (n, 2) of one round's hits, without the background. `kind` overrides the scene's material."""
     n = int(duration * SR)
     dry = np.zeros((n + SR, 2))
     rng = np.random.default_rng(seed)
-    kind = SCENES.get(scene, ("wood", None))[0]
+    kind = kind or SCENES.get(scene, ("wood", None))[0]
     events = sorted(events, key=lambda e: e["t"])
     times = [e["t"] for e in events]
 
@@ -136,6 +137,14 @@ class Ambience:
 
     def part(self, start: int, n: int) -> np.ndarray:
         return self.loop[np.arange(start, start + n) % self.n]
+
+    def circle(self, n: int) -> np.ndarray:
+        """n samples whose end flows into their own start, for a Short that plays in a loop."""
+        x = min(n // 2, 2 * SR)
+        y = self.part(0, n + x)
+        up = np.sin(np.linspace(0, np.pi / 2, x, dtype=np.float32))[:, None]
+        y[:x] = y[:x] * up + y[n:] * up[::-1]
+        return y[:n]
 
     def _noise(self, lo, hi, tilt=.5):
         """Noise that loops: it is built from whole turns only. Steep, soft edges and a downward tilt."""

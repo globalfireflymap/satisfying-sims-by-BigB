@@ -20,7 +20,7 @@ CHORDS = {
     "pentatonic_major": ((0, 2, 3, 5), (-1, 0, 2, 5), (-2, 1, 3, 4), (0, 1, 3, 5)),    # home, minor, open, home + 9th
     "pentatonic_minor": ((0, 1, 3, 5), (1, 3, 4, 6), (-1, 1, 2, 4), (0, 2, 3, 5)),     # home, major, floating, suspended
 }
-VOLUME = .38           # loudness compared with the melody
+VOLUME = .28           # loudness compared with the melody
 PARTIALS = ((1, 1.0), (2, .30), (3, .10), (4, .04))
 
 

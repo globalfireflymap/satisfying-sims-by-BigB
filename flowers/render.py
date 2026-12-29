@@ -11,13 +11,18 @@ from pathlib import Path
 
 import numpy as np
 
-from sims import audio
+from sims import audio, nature
+from sims.render import loudness
 
 from .film import Film
 from .pad import mix
 
 COLOUR = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
 _job, _film = None, (None, None)
+# What each flower's notes are made of, and where it grows
+SOUND = {"jasmine": ("kalimba", "forest"), "rose": ("kalimba", "brook"), "sunflower": ("wood", "forest"),
+         "lotus": ("drop", "brook"), "cherry_blossom": ("kalimba", "forest"), "lavender": ("glass", "forest"),
+         "tulip": ("wood", "brook"), "dahlia": ("kalimba", "rain"), "orchid": ("drop", "rain"), "hibiscus": ("wood", "ocean")}
 
 
 def _init(job):
@@ -53,6 +58,25 @@ def workers():
     return n if os.environ.get("CI") else max(1, n - 2)   # leave a personal computer usable
 
 
+def write_sound(rounds, infos, path):
+    """Notes, chords and one nature background for the whole video, written round by round to keep memory low."""
+    long, at = infos[0]["mode"] == "long", 0
+    place = nature.Ambience(SOUND[infos[0]["flower"]][1], rounds[0].seed)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(audio.SR)
+        for r, info in zip(rounds, infos):
+            film = Film(r, info, .1)
+            scale, root = film.kind.SCALE, film.kind.ROOT
+            part = nature.render_round(film.sound(), r.total, scale, root, "", 3, kind=SOUND[info["flower"]][0])
+            if info.get("pad", True):
+                part = mix(part, r.total, scale, root, r.end, loop=not long)
+            part = part + (place.part(at, len(part)) if long else place.circle(len(part)))
+            at += len(part)
+            w.writeframes((np.clip(part, -1, 1) * 32767).astype("<i2").tobytes())
+
+
 def render(rounds, infos, out, fps, preview=False, log=print):
     start, long = time.time(), infos[0]["mode"] == "long"
     quality = ["-preset", "veryfast", "-crf", "26"] if preview else \
@@ -70,20 +94,12 @@ def render(rounds, infos, out, fps, preview=False, log=print):
                 if k % 10 == 0 or done == frames:
                     log(f"  {done}/{frames} frames, {time.time() - start:.0f} s")
         wav = str(Path(tmp) / "audio.wav")
-        with wave.open(wav, "wb") as w:
-            w.setnchannels(2)
-            w.setsampwidth(2)
-            w.setframerate(audio.SR)
-            for r, info in zip(rounds, infos):   # one round at a time keeps memory low
-                film = Film(r, info, .1)
-                part = audio.render_audio(film.sound(), r.total, film.kind.SCALE, film.kind.ROOT, seed=3)
-                if info.get("pad", True):
-                    part = mix(part, r.total, film.kind.SCALE, film.kind.ROOT, r.end, loop=not long)
-                w.writeframes((np.clip(part, -1, 1) * 32767).astype("<i2").tobytes())
+        write_sound(rounds, infos, wav)
+        gain = -16 - loudness(wav)               # one fixed gain: quiet moments stay quiet
         listing = Path(tmp) / "list.txt"
         listing.write_text("".join(f"file '{Path(t[3]).name}'\n" for t in tasks))
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", str(listing), "-i", wav,
-                        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+                        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", f"volume={gain:.2f}dB,alimiter=limit=0.8:level=false",
                         "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-t", f"{frames / fps:.4f}",
                         "-movflags", "+faststart", str(out)], check=True)
     log(f"  saved {out} ({os.path.getsize(out) / 1e6:.0f} MB) after {time.time() - start:.0f} s")

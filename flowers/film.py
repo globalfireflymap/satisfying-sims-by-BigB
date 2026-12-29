@@ -422,7 +422,7 @@ class Film:
         c.restore()
 
     def sound(self):
-        """Events for sims.audio: every opened bud plays the next note of the flower's tune."""
+        """Events for sims.nature: every opened bud plays the next note of the flower's tune."""
         r, ev, tune, E = self.r, [], self.kind.TUNE, self.r.end
         for k, i in enumerate(r.order[:-1]):
             t, pan = float(r.opened[i]), float(self.buds[i][0] / RING * .6)

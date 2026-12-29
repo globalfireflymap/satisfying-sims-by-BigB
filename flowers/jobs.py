@@ -127,7 +127,7 @@ def metadata(settings, mode, rounds, choices=None):
     if settings["guess"]:                       # never gives the answer away
         lines.insert(1, "Which number opens last: 1, 2 or 3? Write your guess in the comments!")
     lines += ["", "The melody is played by the simulation itself: each bud that opens adds a note"
-              + (", over soft generated chords." if settings["background_pad"] else "."),
+              + (", over soft chords and a quiet nature background." if settings["background_pad"] else ", over a quiet nature background."),
               "Made with custom Python physics. Original audio, no samples.", "", tags]
     clean = lambda s: s.replace("<", "").replace(">", "")      # YouTube rejects these
     return {"title": clean(title)[:100], "description": clean("\n".join(lines)),

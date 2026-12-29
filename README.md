@@ -22,7 +22,7 @@ queue/queue.json  --(daily.yml, cron)-->  sims/ renders MP4  --> YouTube (privat
 | `sims/scenes_balls.py` | 9 more, built on ball collisions: `flytrap`, `magnets`, `merge_rainbow`, `glass_core`, `giant_vs_tiny`, `vortex_lights`, `three_gates`, `river_pebbles`, `shrinking_hoop`. The dense ones use `pymunk`. |
 | `sims/scenes_matter.py` | 6 more, about cutting, breaking and filling: `saw_obsidian`, `unbreakable_metal`, `pearl_peel`, `squared_square`, `lava_ice`, `water_maze`. |
 | `sims/nature.py` | Every collision becomes a soft wood, water, stone, glass or kalimba note in the key/scale of that video, over a quiet nature background (forest, brook, rain, ocean or fire). No samples, no licensed music. |
-| `sims/audio.py` | The older bell sound, still used by the flower videos. |
+| `sims/audio.py` | Shared sound helpers (reverb, WAV writing) and the older bell sound. |
 | `sims/render.py` | Simulates rounds of the scene (new seed each, 20-60 s per round) until the video is 12-15 min (`target_minutes`), then draws with cairo and pipes to ffmpeg (1920x1080, 30 fps, levelled to -16 LUFS). Remove `target_minutes` and set `"format": "short"` to go back to single-round Shorts. |
 | `sims/schedule.py` | DST-safe slots in `America/New_York` (default 17:00). |
 | `sims/planner.py` | Fills the queue with *varied* videos (no 3 same scenes in a row, rotating palettes / keys / hooks). |
