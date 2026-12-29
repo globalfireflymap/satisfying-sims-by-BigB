@@ -1,0 +1,51 @@
+name: Eiffel Tower video
+
+# Renders the film in eiffel/ and attaches it to the run. Nothing is uploaded to YouTube.
+# Starts from the Run workflow button, or by itself when the film's code changes.
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Quick low-resolution draft"
+        type: boolean
+        default: false
+  push:
+    paths: ["eiffel/**", ".github/workflows/eiffel.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eiffel
+  cancel-in-progress: true
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libcairo2 fonts-dejavu-core ffmpeg
+          pip install -r requirements.txt
+      - name: Tests
+        run: python -m unittest tests.test_eiffel -v
+      - name: Make the video
+        env:
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          ARGS=(--out out/eiffel-tower.mp4)
+          if [ "$PREVIEW" = "true" ]; then ARGS+=(--preview); fi
+          python -m eiffel "${ARGS[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eiffel-tower-video
+          path: out/eiffel-tower.mp4
+          retention-days: 30
+          if-no-files-found: error

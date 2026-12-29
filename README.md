@@ -106,6 +106,12 @@ and *Actions: read & write*. It is stored only in your browser. Queue edits are 
 video. Ten flowers live in `flowers/` (one module each). `docs/flowers.html` edits `flowers/settings.json` and starts
 `.github/workflows/flowers.yml`. To add a flower, copy a module, then list it in `flowers/jobs.py`, the page and the workflow.
 
+## Eiffel Tower film
+
+`python -m eiffel --out out/eiffel-tower.mp4` makes one 2:45 film: a saw cuts a stylised tower, a crane pulls it down in
+eight pulls. `eiffel/story.py` holds the timing. `.github/workflows/eiffel.yml` renders it and attaches the MP4 to the run
+(no YouTube upload).
+
 ## Commands
 
 ```bash
