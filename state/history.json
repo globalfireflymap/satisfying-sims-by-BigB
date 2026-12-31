@@ -426,6 +426,28 @@
       "status": "scheduled",
       "video_id": "F_pgx1ZcXHk",
       "url": "https://youtu.be/F_pgx1ZcXHk"
+    },
+    {
+      "id": "20261226-540ad",
+      "scene": "glass_core",
+      "scene_mode": "single",
+      "palette": "neon",
+      "root": "E",
+      "scale": "major",
+      "hook": "Rainbow glass vs the hard core",
+      "title": "27 Hard Cores Behind Rainbow Glass (12 Minutes Of Relaxing Sounds)",
+      "publish_at": "2027-01-02T22:00:00Z",
+      "rendered_at": "2026-12-31T18:58:37Z",
+      "stats": {
+        "rounds": 27,
+        "minutes": 12,
+        "scene_count": 1,
+        "tiles": 3590
+      },
+      "duration": 722.83,
+      "status": "scheduled",
+      "video_id": "B2rceAy_1RU",
+      "url": "https://youtu.be/B2rceAy_1RU"
     }
   ]
 }
