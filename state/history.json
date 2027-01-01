@@ -448,6 +448,28 @@
       "status": "scheduled",
       "video_id": "B2rceAy_1RU",
       "url": "https://youtu.be/B2rceAy_1RU"
+    },
+    {
+      "id": "20261226-a1769",
+      "scene": "flytrap",
+      "scene_mode": "single",
+      "palette": "sakura",
+      "root": "C",
+      "scale": "pentatonic_minor",
+      "hook": "It eats, then it erupts",
+      "title": "29 Flytraps Fill Their Rings (12 Minutes Of Relaxing Physics)",
+      "publish_at": "2027-01-03T22:00:00Z",
+      "rendered_at": "2027-01-01T18:59:54Z",
+      "stats": {
+        "rounds": 29,
+        "minutes": 12,
+        "scene_count": 1,
+        "balls": 36120
+      },
+      "duration": 724.93,
+      "status": "scheduled",
+      "video_id": "a0z5vVoWVtA",
+      "url": "https://youtu.be/a0z5vVoWVtA"
     }
   ]
 }
