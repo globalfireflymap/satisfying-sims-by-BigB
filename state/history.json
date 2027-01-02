@@ -470,6 +470,29 @@
       "status": "scheduled",
       "video_id": "a0z5vVoWVtA",
       "url": "https://youtu.be/a0z5vVoWVtA"
+    },
+    {
+      "id": "20270102-3a7f0",
+      "scene": "lava_ice",
+      "scene_mode": "single",
+      "palette": "forest",
+      "root": "Bb",
+      "scale": "pentatonic_major",
+      "hook": "Pick a side",
+      "title": "Lava vs Ice: 19 Battles, 11830 Cells Flipped | 12 Min",
+      "publish_at": "2027-01-04T22:00:00Z",
+      "rendered_at": "2027-01-02T17:34:55Z",
+      "stats": {
+        "rounds": 19,
+        "minutes": 12,
+        "scene_count": 1,
+        "cells": 23712,
+        "flips": 11830
+      },
+      "duration": 734.0,
+      "status": "scheduled",
+      "video_id": "6I31MhZZ2xs",
+      "url": "https://youtu.be/6I31MhZZ2xs"
     }
   ]
 }
